@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0",
-  "generated_at": "2026-12-19T09:09:13Z",
+  "generated_at": "2026-12-19T11:33:08Z",
   "files": [
     {
       "path": "seed-vc/DiT_seed_v2_uvit_whisper_base_f0_44k_bigvgan_pruned_ft_ema_v2.pth",
@@ -54,7 +54,7 @@
       "path": "whisper-small/model.safetensors",
       "url": "https://cdn.aekou.site/whisper-small/model.safetensors",
       "size": 966995080,
-      "sha256": "ec4c00f55166b0e8d08fee191f747700ad29ff6673a0ce8d64a799993039d36b",
+      "sha256": "1d7734884874f1a1513ed9aa760a4f8e97aaa02fd6d93a3a85d27b2ae9ca596b",
       "category": "convert",
       "optional": false
     },
@@ -214,7 +214,7 @@
       "path": "uvr5_models/04573f0d-f3cf25b2.th",
       "url": "https://cdn.aekou.site/uvr5_models/04573f0d-f3cf25b2.th",
       "size": 84141271,
-      "sha256": "cef7ea9aa7740b55a9cdecfc1ffd916c60bdb6a0ec751c34a55d660fb275c891",
+      "sha256": "f3cf25b222c4eed7cd49dd8b2c9597d50c18bd154090f7b919cfa5f93cf22c49",
       "category": "separate-alt",
       "optional": true
     },
@@ -222,7 +222,7 @@
       "path": "uvr5_models/92cfc3b6-ef3bcb9c.th",
       "url": "https://cdn.aekou.site/uvr5_models/92cfc3b6-ef3bcb9c.th",
       "size": 84141271,
-      "sha256": "5b95667b9bb89156aa54a02a974ce2eeca7d4e00f327e9fe55a2b5b186015ea1",
+      "sha256": "ef3bcb9c8b40d14ae5d51b6db2587339cc12c6b77c0be151ce6d69002e087bf2",
       "category": "separate-alt",
       "optional": true
     },
@@ -230,7 +230,7 @@
       "path": "uvr5_models/d12395a8-e57c48e6.th",
       "url": "https://cdn.aekou.site/uvr5_models/d12395a8-e57c48e6.th",
       "size": 84141271,
-      "sha256": "8b29a20211097012327b101949fce32b8d7bc08b385fab65148b459dd4a15f2c",
+      "sha256": "e57c48e6b0e38af4f7118d7bd08c49f0a0c0edf7d09143bdd902ea0d237303e6",
       "category": "separate-alt",
       "optional": true
     },
@@ -238,7 +238,7 @@
       "path": "uvr5_models/f7e0c4bc-ba3fe64a.th",
       "url": "https://cdn.aekou.site/uvr5_models/f7e0c4bc-ba3fe64a.th",
       "size": 84141271,
-      "sha256": "cf288a1addb8f9312fa8310964ba916f1c511f4cbc43a78b715552403eeb96e8",
+      "sha256": "ba3fe64ae8ef66ac9a4857222ce48efbdc5eb3ad375cb79dd13debee5aaa4066",
       "category": "separate-alt",
       "optional": true
     },
@@ -290,8 +290,8 @@
     {
       "path": "engine/inference.py",
       "url": "https://cdn.aekou.site/engine/inference.py",
-      "size": 14888,
-      "sha256": "8484cdd334409c9eaf6f4401a757ec1dd6e468f78d39acd417fcce58abf4962e",
+      "size": 23392,
+      "sha256": "b6ac2d4b40a28f353a7494ac873ae15f3a53eb119cf0dff1830aa9cd9e5f374c",
       "category": "engine",
       "optional": false,
       "install_root": "aekou"

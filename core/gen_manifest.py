@@ -94,6 +94,15 @@ def sha256_of(path):
     return h.hexdigest()
 
 
+def assert_model_integrity(path, digest):
+    from verify_models import check_binary_integrity
+
+    ok, reason = check_binary_integrity(path, digest)
+    if not ok:
+        print(f"[ERROR] corrupt model file refused: {path} ({reason})", file=sys.stderr)
+        sys.exit(3)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Generate Aekou engine manifest")
     parser.add_argument(
@@ -162,6 +171,7 @@ def main():
                 print(f"  [WARN] empty: {rel_path}", file=sys.stderr)
                 continue
             digest = sha256_of(local)
+            assert_model_integrity(local, digest)
             files.append({
                 "path": rel_path,
                 "url": f"{base_url}/{rel_path}",
