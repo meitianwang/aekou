@@ -278,5 +278,12 @@
       }
     }
   },
-  "progressMixingInstrumental": "Mixing with target instrumental..."
+  "progressMixingInstrumental": "Mixing with target instrumental...",
+  "taskKindEnhance": "Voice Enhance",
+  "taskKindTarget": "Stem Separation",
+  "taskKindConvert": "Voice Conversion",
+  "taskKindExtract": "Audio Extraction",
+  "taskKindEngine": "Engine Download",
+  "taskFailedGeneral": "Failed",
+  "conversionDone": "Conversion complete"
 }

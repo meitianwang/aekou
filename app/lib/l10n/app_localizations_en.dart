@@ -812,4 +812,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get progressMixingInstrumental => 'Mixing with target instrumental...';
+
+  @override
+  String get taskKindEnhance => 'Voice Enhance';
+
+  @override
+  String get taskKindTarget => 'Stem Separation';
+
+  @override
+  String get taskKindConvert => 'Voice Conversion';
+
+  @override
+  String get taskKindExtract => 'Audio Extraction';
+
+  @override
+  String get taskKindEngine => 'Engine Download';
+
+  @override
+  String get taskFailedGeneral => 'Failed';
+
+  @override
+  String get conversionDone => 'Conversion complete';
 }

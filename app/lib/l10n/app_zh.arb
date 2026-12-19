@@ -379,5 +379,12 @@
       }
     }
   },
-  "progressMixingInstrumental": "正在合成目标伴奏..."
+  "progressMixingInstrumental": "正在合成目标伴奏...",
+  "taskKindEnhance": "音色增强",
+  "taskKindTarget": "曲库分离",
+  "taskKindConvert": "调音转换",
+  "taskKindExtract": "音频提取",
+  "taskKindEngine": "引擎下载",
+  "taskFailedGeneral": "失败",
+  "conversionDone": "转换完成"
 }

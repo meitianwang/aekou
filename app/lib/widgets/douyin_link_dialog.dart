@@ -8,6 +8,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
 import '../config/l10n.dart';
+import '../models/enhance_task_notifier.dart';
+import '../models/enhance_task_state.dart';
 import '../services/providers.dart';
 
 class DouyinImportResult {
@@ -56,6 +58,12 @@ class _DouyinLinkDialogState extends ConsumerState<DouyinLinkDialog> {
   Future<void> _startImport() async {
     final path = _selectedPath;
     if (path == null) return;
+    final taskQueue = ref.read(enhanceTaskQueueProvider.notifier);
+    final taskId = taskQueue.startExternalTask(
+      name: _selectedName ?? p.basename(path),
+      kind: EnhanceTaskKind.mediaExtract,
+      progressMessage: context.l10n.progressExtractingAudio,
+    );
     setState(() {
       _isImporting = true;
       _progressMessage = '';
@@ -68,15 +76,22 @@ class _DouyinLinkDialogState extends ConsumerState<DouyinLinkDialog> {
         filePath: path,
         title: p.basenameWithoutExtension(path),
       )) {
-        if (!mounted) return;
+        if (!mounted) {
+          taskQueue.failExternalTask(taskId, null);
+          return;
+        }
         switch (event['type']) {
           case 'progress':
+            final msg = sseProgressText(
+                  context.l10n,
+                  event['code'] as String?,
+                ) ??
+                (event['message'] as String? ?? '');
+            if (msg.isNotEmpty) {
+              taskQueue.updateTaskProgress(taskId, msg);
+            }
             setState(() {
-              _progressMessage = sseProgressText(
-                    context.l10n,
-                    event['code'] as String?,
-                  ) ??
-                  (event['message'] as String? ?? '');
+              _progressMessage = msg;
             });
           case 'done':
             final deliveredPath = event['path'] as String?;
@@ -86,6 +101,7 @@ class _DouyinLinkDialogState extends ConsumerState<DouyinLinkDialog> {
             } else {
               filePath = await _saveAudio(event['audio'] as String);
             }
+            taskQueue.completeExternalTask(taskId);
             if (!mounted) return;
             Navigator.of(context).pop(DouyinImportResult(
               filePath: filePath,
@@ -93,28 +109,34 @@ class _DouyinLinkDialogState extends ConsumerState<DouyinLinkDialog> {
             ));
             return;
           case 'error':
+            final err = sseErrorText(
+                  context.l10n,
+                  event['code'] as String?,
+                ) ??
+                (event['message'] as String? ?? 'Unknown error');
+            taskQueue.failExternalTask(taskId, err);
             setState(() {
               _isImporting = false;
-              _errorMessage = sseErrorText(
-                    context.l10n,
-                    event['code'] as String?,
-                  ) ??
-                  (event['message'] as String? ?? 'Unknown error');
+              _errorMessage = err;
             });
             return;
         }
       }
       if (mounted && _isImporting) {
+        final err = context.l10n.streamEndedUnexpectedly;
+        taskQueue.failExternalTask(taskId, err);
         setState(() {
           _isImporting = false;
-          _errorMessage = context.l10n.streamEndedUnexpectedly;
+          _errorMessage = err;
         });
       }
     } catch (e) {
+      final err = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      taskQueue.failExternalTask(taskId, err);
       if (!mounted) return;
       setState(() {
         _isImporting = false;
-        _errorMessage = e.toString();
+        _errorMessage = err;
       });
     }
   }

@@ -85,10 +85,9 @@ class _AppShellState extends ConsumerState<AppShell> {
       for (final task in next.tasks) {
         final prevTask = prev?.tasks.where((t) => t.id == task.id).firstOrNull;
 
-        // New task just started running → auto-open the panel
-        // prevTask == null:     task appeared already as running (batched)
-        // prevTask == pending:  task went pending → running (two notifications)
-        if (task.status == EnhanceTaskStatus.running &&
+        // New task just started running → auto-open the panel when requested
+        if (task.autoOpenPanel &&
+            task.status == EnhanceTaskStatus.running &&
             (prevTask == null ||
                 prevTask.status == EnhanceTaskStatus.pending)) {
           if (!_panelOpen) {
@@ -104,13 +103,28 @@ class _AppShellState extends ConsumerState<AppShell> {
                 task.status == EnhanceTaskStatus.failed) &&
             prevTask?.status == EnhanceTaskStatus.running) {
           _notifiedIds.add(task.id);
+          // 弹窗内提取音频与引擎下载已有各自专属完成反馈，不在此重复弹 Toast。
+          if (task.kind == EnhanceTaskKind.mediaExtract ||
+              task.kind == EnhanceTaskKind.engineInstall) {
+            continue;
+          }
           final success = task.status == EnhanceTaskStatus.done;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
+              final l10n = context.l10n;
+              final title = switch (task.kind) {
+                EnhanceTaskKind.voiceEnhance =>
+                  success ? l10n.enhanceDone : l10n.enhanceFailed,
+                EnhanceTaskKind.targetSeparate =>
+                  success ? l10n.targetAdded : l10n.errSeparationFailed,
+                EnhanceTaskKind.voiceConvert =>
+                  success ? l10n.conversionDone : l10n.conversionFailed,
+                EnhanceTaskKind.mediaExtract ||
+                EnhanceTaskKind.engineInstall => '',
+              };
+              if (title.isEmpty) return;
               ref.read(appToastProvider.notifier).state = (
-                title: success
-                    ? context.l10n.enhanceDone
-                    : context.l10n.enhanceFailed,
+                title: title,
                 subtitle: task.name,
                 isSuccess: success,
               );

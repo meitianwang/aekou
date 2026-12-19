@@ -1,11 +1,55 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 import '../config/l10n.dart';
 import '../services/embedded_python.dart';
 import '../services/model_installer.dart';
 import '../services/providers.dart';
+import 'enhance_task_notifier.dart';
+import 'enhance_task_state.dart';
 import 'manifest.dart';
+
+String formatInstallBytes(int bytes) {
+  if (bytes >= 1000 * 1000 * 1000) {
+    return '${(bytes / (1000 * 1000 * 1000)).toStringAsFixed(2)} GB';
+  }
+  if (bytes >= 1000 * 1000) {
+    return '${(bytes / (1000 * 1000)).toStringAsFixed(1)} MB';
+  }
+  if (bytes >= 1000) {
+    return '${(bytes / 1000).toStringAsFixed(0)} KB';
+  }
+  return '$bytes B';
+}
+
+String formatInstallProgressText(
+  AppLocalizations l10n,
+  InstallProgress? progress,
+) {
+  if (progress == null || progress.filesTotal == 0) {
+    return l10n.enginePhasePreparing;
+  }
+  if (progress.phase == 'extract') {
+    return l10n.enginePhaseExtract;
+  }
+  if (progress.phase == 'copy') {
+    return l10n.enginePhaseCopy(
+      progress.filesDone + 1 > progress.filesTotal
+          ? progress.filesTotal
+          : progress.filesDone + 1,
+      progress.filesTotal,
+    );
+  }
+  final name = progress.currentFile != null
+      ? p.basename(progress.currentFile!.path)
+      : '';
+  final speed = progress.currentBytesPerSec > 0
+      ? ' · ${formatInstallBytes(progress.currentBytesPerSec)}/s'
+      : '';
+  return '${formatInstallBytes(progress.bytesDone)} / ${formatInstallBytes(progress.bytesTotal)}$speed'
+      '${name.isNotEmpty ? '  ($name)' : ''}';
+}
 
 enum EngineInstallStatus { idle, running, done, failed }
 
@@ -105,27 +149,54 @@ class EngineInstallNotifier extends StateNotifier<EngineInstallState> {
     required Future<Manifest> Function(ModelInstaller installer) fetch,
     required Set<String> categories,
   }) async {
+    final l10n = lookupAppLocalizations(_ref.read(appLocaleProvider));
+    final taskQueue = _ref.read(enhanceTaskQueueProvider.notifier);
+    final taskId = taskQueue.startExternalTask(
+      name: l10n.engineSectionTitle,
+      kind: EnhanceTaskKind.engineInstall,
+      progressMessage: l10n.enginePhasePreparing,
+    );
+    var lastQueueText = l10n.enginePhasePreparing;
+    var lastPhase = '';
+    var lastQueueTick = 0;
+
     try {
       await EmbeddedPython.ensureBundledEngineExtracted();
       final installer = _ref.read(modelInstallerProvider);
       final manifest = await fetch(installer);
       final plan = await installer.plan(manifest, categories: categories);
       await installer.install(plan, onProgress: (p) {
-        if (mounted) state = state.copyWith(progress: p);
+        if (!mounted) return;
+        state = state.copyWith(progress: p);
+        final now = DateTime.now().millisecondsSinceEpoch;
+        if (p.phase != lastPhase || now - lastQueueTick >= 200) {
+          final currentL10n =
+              lookupAppLocalizations(_ref.read(appLocaleProvider));
+          final text = formatInstallProgressText(currentL10n, p);
+          if (text != lastQueueText) {
+            lastQueueText = text;
+            lastPhase = p.phase;
+            lastQueueTick = now;
+            taskQueue.updateTaskProgress(taskId, text);
+          }
+        }
       });
 
       // 若离线包内含旧版 engine 文件，重新确保内置最新 engine 源码生效
       await EmbeddedPython.ensureBundledEngineExtracted();
 
+      taskQueue.completeExternalTask(taskId);
       if (!mounted) return;
       state = state.copyWith(status: EngineInstallStatus.done);
       await _ref.read(engineProcessProvider).start();
       _ref.invalidate(engineStatusProvider);
     } catch (e) {
+      final err = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      taskQueue.failExternalTask(taskId, err);
       if (mounted) {
         state = EngineInstallState(
           status: EngineInstallStatus.failed,
-          error: e.toString(),
+          error: err,
           overlayDismissed: state.overlayDismissed,
         );
       }

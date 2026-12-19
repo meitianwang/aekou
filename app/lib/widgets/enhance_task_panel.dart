@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../config/l10n.dart';
+import '../models/engine_install_notifier.dart';
 import '../models/enhance_task_state.dart';
 import '../models/enhance_task_notifier.dart';
 
@@ -75,7 +77,10 @@ class EnhanceTaskPanel extends ConsumerWidget {
                   padding: EdgeInsets.zero,
                   itemCount: state.tasks.length,
                   separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (_, i) => _TaskRow(task: state.tasks[i]),
+                  itemBuilder: (_, i) => _TaskRow(
+                    task: state.tasks[i],
+                    onNavigated: onClose,
+                  ),
                 ),
               ),
           ],
@@ -85,61 +90,130 @@ class EnhanceTaskPanel extends ConsumerWidget {
   }
 }
 
-class _TaskRow extends StatelessWidget {
+class _TaskRow extends ConsumerWidget {
   final EnhanceTask task;
-  const _TaskRow({required this.task});
+  final VoidCallback onNavigated;
+  const _TaskRow({required this.task, required this.onNavigated});
+
+  VoidCallback? _resolveTapAction(BuildContext context, WidgetRef ref) {
+    return switch (task.kind) {
+      EnhanceTaskKind.voiceEnhance => () {
+          onNavigated();
+          context.go('/library');
+        },
+      EnhanceTaskKind.targetSeparate => () {
+          onNavigated();
+          context.go('/targets');
+        },
+      EnhanceTaskKind.voiceConvert => () {
+          onNavigated();
+          context.go(
+            task.status == EnhanceTaskStatus.done ? '/works' : '/studio',
+          );
+        },
+      EnhanceTaskKind.engineInstall => () {
+          onNavigated();
+          if (task.status == EnhanceTaskStatus.running ||
+              task.status == EnhanceTaskStatus.failed) {
+            ref.read(engineInstallProvider.notifier).showOverlay();
+          } else {
+            context.go('/settings');
+          }
+        },
+      EnhanceTaskKind.mediaExtract => null,
+    };
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final (icon, color) = switch (task.status) {
-      EnhanceTaskStatus.pending => (Icons.schedule_rounded, theme.colorScheme.onSurfaceVariant),
-      EnhanceTaskStatus.running => (Icons.hourglass_top_rounded, theme.colorScheme.primary),
+      EnhanceTaskStatus.pending => (
+          Icons.schedule_rounded,
+          theme.colorScheme.onSurfaceVariant,
+        ),
+      EnhanceTaskStatus.running => (
+          Icons.hourglass_top_rounded,
+          theme.colorScheme.primary,
+        ),
       EnhanceTaskStatus.done => (Icons.check_circle_rounded, Colors.green),
-      EnhanceTaskStatus.failed => (Icons.error_rounded, theme.colorScheme.error),
+      EnhanceTaskStatus.failed => (
+          Icons.error_rounded,
+          theme.colorScheme.error,
+        ),
+    };
+    final kindLabel = switch (task.kind) {
+      EnhanceTaskKind.voiceEnhance => l10n.taskKindEnhance,
+      EnhanceTaskKind.targetSeparate => l10n.taskKindTarget,
+      EnhanceTaskKind.voiceConvert => l10n.taskKindConvert,
+      EnhanceTaskKind.mediaExtract => l10n.taskKindExtract,
+      EnhanceTaskKind.engineInstall => l10n.taskKindEngine,
     };
     final statusLabel = switch (task.status) {
-      EnhanceTaskStatus.pending => context.l10n.taskPending,
-      EnhanceTaskStatus.running => context.l10n.taskRunning,
-      EnhanceTaskStatus.done => context.l10n.taskDone,
-      EnhanceTaskStatus.failed => context.l10n.taskFailed,
+      EnhanceTaskStatus.pending => l10n.taskPending,
+      EnhanceTaskStatus.running =>
+        (task.progressMessage != null && task.progressMessage!.isNotEmpty)
+            ? task.progressMessage!
+            : l10n.taskRunning,
+      EnhanceTaskStatus.done => l10n.taskDone,
+      EnhanceTaskStatus.failed =>
+        task.fallbackSaved ? l10n.taskFailed : l10n.taskFailedGeneral,
     };
+    final onTap = _resolveTapAction(context, ref);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        children: [
-          task.status == EnhanceTaskStatus.running
-              ? SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: color),
-                )
-              : Icon(icon, size: 18, color: color),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(task.name,
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            task.status == EnhanceTaskStatus.running
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: color,
+                    ),
+                  )
+                : Icon(icon, size: 18, color: color),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    task.name,
                     style: theme.textTheme.bodyMedium,
-                    overflow: TextOverflow.ellipsis),
-                Text(statusLabel,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '$kindLabel · $statusLabel',
                     style: theme.textTheme.bodySmall?.copyWith(color: color),
-                    overflow: TextOverflow.ellipsis),
-                if (task.errorMessage != null)
-                  Text(task.errorMessage!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.error,
-                        fontSize: 10,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (task.errorMessage != null &&
+                      task.errorMessage!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        task.errorMessage!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.error,
+                          fontSize: 10,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis),
-              ],
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

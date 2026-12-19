@@ -791,4 +791,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get progressMixingInstrumental => '正在合成目标伴奏...';
+
+  @override
+  String get taskKindEnhance => '音色增强';
+
+  @override
+  String get taskKindTarget => '曲库分离';
+
+  @override
+  String get taskKindConvert => '调音转换';
+
+  @override
+  String get taskKindExtract => '音频提取';
+
+  @override
+  String get taskKindEngine => '引擎下载';
+
+  @override
+  String get taskFailedGeneral => '失败';
+
+  @override
+  String get conversionDone => '转换完成';
 }

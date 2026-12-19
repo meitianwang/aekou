@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,33 +16,98 @@ import 'timbre_library_notifier.dart';
 
 class EnhanceTaskNotifier extends StateNotifier<EnhanceTaskQueueState> {
   final InferenceApi _api;
-  final Ref _ref;
+  final Ref? _ref;
+  int _seq = 0;
 
-  EnhanceTaskNotifier(this._api, this._ref)
+  EnhanceTaskNotifier(this._api, [this._ref])
       : super(const EnhanceTaskQueueState());
+
+  String _nextId() =>
+      '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}_${_seq++}';
 
   void enqueue({
     required String name,
     required String audioPath,
     List<String> tags = const [],
   }) {
-    final id = DateTime.now().millisecondsSinceEpoch.toRadixString(36);
+    final id = _nextId();
     final task = EnhanceTask(
       id: id,
       name: name,
+      kind: EnhanceTaskKind.voiceEnhance,
       audioPath: audioPath,
       tags: tags,
+      autoOpenPanel: true,
     );
     state = state.copyWith(tasks: [task, ...state.tasks]);
     unawaited(_run(id));
   }
 
+  /// 注册由外部 Notifier/Dialog 驱动的处理任务（调音转换、目标曲库分离、音频提取、引擎下载）。
+  String startExternalTask({
+    required String name,
+    required EnhanceTaskKind kind,
+    String? progressMessage,
+    bool autoOpenPanel = false,
+  }) {
+    final id = _nextId();
+    final task = EnhanceTask(
+      id: id,
+      name: name,
+      kind: kind,
+      status: EnhanceTaskStatus.running,
+      progressMessage: progressMessage,
+      autoOpenPanel: autoOpenPanel,
+    );
+    state = state.copyWith(tasks: [task, ...state.tasks]);
+    return id;
+  }
+
+  void updateTaskProgress(String id, String? progressMessage) {
+    _updateTask(
+      id,
+      (t) => t.copyWith(
+        progressMessage: progressMessage,
+        clearProgress: progressMessage == null || progressMessage.isEmpty,
+      ),
+    );
+  }
+
+  void completeExternalTask(String id) {
+    _updateTask(
+      id,
+      (t) => t.copyWith(
+        status: EnhanceTaskStatus.done,
+        clearProgress: true,
+        clearError: true,
+      ),
+    );
+  }
+
+  void failExternalTask(String id, String? errorMessage) {
+    _updateTask(
+      id,
+      (t) => t.copyWith(
+        status: EnhanceTaskStatus.failed,
+        clearProgress: true,
+        errorMessage: errorMessage,
+      ),
+    );
+  }
+
   Future<void> _run(String id) async {
-    _updateTask(id, (t) => t.copyWith(status: EnhanceTaskStatus.running));
+    final locale = _ref?.read(appLocaleProvider) ?? const Locale('zh');
+    // Notifier 层无 BuildContext，按当前 locale 直接查表。
+    final l10n = lookupAppLocalizations(locale);
+    _updateTask(
+      id,
+      (t) => t.copyWith(
+        status: EnhanceTaskStatus.running,
+        progressMessage: l10n.targetPreparing,
+      ),
+    );
 
     final task = state.tasks.firstWhere((t) => t.id == id);
-    // Notifier 层无 BuildContext，按当前 locale 直接查表。
-    final l10n = lookupAppLocalizations(_ref.read(appLocaleProvider));
 
     try {
       String? vocalsPath; // v3 路径交付
@@ -50,12 +116,17 @@ class EnhanceTaskNotifier extends StateNotifier<EnhanceTaskQueueState> {
       final allStems = <String, String>{};
 
       await for (final event in _api.separate(
-        audioPath: task.audioPath,
+        audioPath: task.audioPath!,
         model: 'UVR-MDX-NET-Inst_HQ_3.onnx',
         postprocess: 'both',
       )) {
         final type = event['type'] as String?;
-        if (type == 'stem') {
+        if (type == 'progress') {
+          final msg = sseProgressText(l10n, event['code'] as String?);
+          if (msg != null && msg.isNotEmpty) {
+            updateTaskProgress(id, msg);
+          }
+        } else if (type == 'stem') {
           final name = event['name'] as String? ?? 'unknown';
           final path = event['path'] as String?;
           if (path != null) {
@@ -94,30 +165,41 @@ class EnhanceTaskNotifier extends StateNotifier<EnhanceTaskQueueState> {
         await File(enhancedPath).writeAsBytes(base64Decode(vocalsB64!));
       }
 
-      await _ref.read(timbreDbProvider).addTimbre(
-        task.name,
-        enhancedPath,
-        tags: task.tags,
-        isPureVocal: true,
-      );
+      if (_ref != null) {
+        await _ref.read(timbreDbProvider).addTimbre(
+          task.name,
+          enhancedPath,
+          tags: task.tags,
+          isPureVocal: true,
+        );
+        _ref.read(timbreLibraryProvider.notifier).load();
+      }
 
-      _updateTask(id, (t) => t.copyWith(status: EnhanceTaskStatus.done));
-      _ref.read(timbreLibraryProvider.notifier).load();
+      _updateTask(
+        id,
+        (t) => t.copyWith(status: EnhanceTaskStatus.done, clearProgress: true),
+      );
     } catch (e, st) {
       debugPrint('[EnhanceTask] id=$id failed: $e\n$st');
 
-      try {
-        await _ref.read(timbreDbProvider).addTimbre(
-          task.name,
-          task.audioPath,
-          tags: task.tags,
-          isPureVocal: false,
-        );
-        _ref.read(timbreLibraryProvider.notifier).load();
-      } catch (_) {}
+      var savedFallback = false;
+      if (_ref != null && task.audioPath != null) {
+        try {
+          await _ref.read(timbreDbProvider).addTimbre(
+            task.name,
+            task.audioPath!,
+            tags: task.tags,
+            isPureVocal: false,
+          );
+          _ref.read(timbreLibraryProvider.notifier).load();
+          savedFallback = true;
+        } catch (_) {}
+      }
 
       _updateTask(id, (t) => t.copyWith(
         status: EnhanceTaskStatus.failed,
+        fallbackSaved: savedFallback,
+        clearProgress: true,
         errorMessage: e.toString().replaceFirst(RegExp(r'^Exception:\s*'), ''),
       ));
     }
@@ -134,6 +216,7 @@ class EnhanceTaskNotifier extends StateNotifier<EnhanceTaskQueueState> {
   }
 
   void _updateTask(String id, EnhanceTask Function(EnhanceTask) updater) {
+    if (!mounted) return;
     state = state.copyWith(
       tasks: state.tasks.map((t) => t.id == id ? updater(t) : t).toList(),
     );

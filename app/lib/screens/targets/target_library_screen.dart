@@ -51,7 +51,8 @@ class TargetLibraryScreen extends ConsumerWidget {
           postprocess: request.postprocess,
         );
     if (!context.mounted) return;
-    if (item != null) {
+    // 分离任务完成后由全局处理队列监听统一弹 Toast，避免重复提示且支持切走后后台提示。
+    if (item != null && !request.separate) {
       ref.read(appToastProvider.notifier).state = (
         title: context.l10n.targetAdded,
         subtitle: item.name,

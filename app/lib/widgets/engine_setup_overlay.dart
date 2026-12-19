@@ -1,48 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
 
 import '../config/l10n.dart';
 import '../models/engine_install_notifier.dart';
 import '../models/manifest.dart';
 
-String formatInstallBytes(int bytes) {
-  if (bytes >= 1000 * 1000 * 1000) {
-    return '${(bytes / (1000 * 1000 * 1000)).toStringAsFixed(2)} GB';
-  }
-  if (bytes >= 1000 * 1000) {
-    return '${(bytes / (1000 * 1000)).toStringAsFixed(1)} MB';
-  }
-  if (bytes >= 1000) {
-    return '${(bytes / 1000).toStringAsFixed(0)} KB';
-  }
-  return '$bytes B';
-}
+export '../models/engine_install_notifier.dart'
+    show formatInstallBytes, formatInstallProgressText;
 
-String formatInstallPhase(BuildContext context, InstallProgress? progress) {
-  if (progress == null || progress.filesTotal == 0) {
-    return context.l10n.enginePhasePreparing;
-  }
-  if (progress.phase == 'extract') {
-    return context.l10n.enginePhaseExtract;
-  }
-  if (progress.phase == 'copy') {
-    return context.l10n.enginePhaseCopy(
-      progress.filesDone + 1 > progress.filesTotal
-          ? progress.filesTotal
-          : progress.filesDone + 1,
-      progress.filesTotal,
-    );
-  }
-  final name = progress.currentFile != null
-      ? p.basename(progress.currentFile!.path)
-      : '';
-  final speed = progress.currentBytesPerSec > 0
-      ? ' · ${formatInstallBytes(progress.currentBytesPerSec)}/s'
-      : '';
-  return '${formatInstallBytes(progress.bytesDone)} / ${formatInstallBytes(progress.bytesTotal)}$speed'
-      '${name.isNotEmpty ? '  ($name)' : ''}';
-}
+String formatInstallPhase(BuildContext context, InstallProgress? progress) =>
+    formatInstallProgressText(context.l10n, progress);
 
 /// 首次启动自动下载运行时与模型的进度引导卡片（支持切到后台继续下载、断网重试与本地离线包兜底）。
 class EngineSetupOverlay extends ConsumerWidget {

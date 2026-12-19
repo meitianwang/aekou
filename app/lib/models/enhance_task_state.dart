@@ -1,34 +1,59 @@
 enum EnhanceTaskStatus { pending, running, done, failed }
 
+enum EnhanceTaskKind {
+  voiceEnhance,
+  targetSeparate,
+  voiceConvert,
+  mediaExtract,
+  engineInstall,
+}
+
 class EnhanceTask {
   final String id;
   final String name;
-  final String audioPath;
+  final EnhanceTaskKind kind;
+  final String? audioPath;
   final List<String> tags;
   final EnhanceTaskStatus status;
+  final String? progressMessage;
   final String? errorMessage;
+  final bool fallbackSaved;
+  final bool autoOpenPanel;
 
   const EnhanceTask({
     required this.id,
     required this.name,
-    required this.audioPath,
+    this.kind = EnhanceTaskKind.voiceEnhance,
+    this.audioPath,
     this.tags = const [],
     this.status = EnhanceTaskStatus.pending,
+    this.progressMessage,
     this.errorMessage,
+    this.fallbackSaved = false,
+    this.autoOpenPanel = false,
   });
 
   EnhanceTask copyWith({
     EnhanceTaskStatus? status,
+    String? progressMessage,
+    bool clearProgress = false,
     String? errorMessage,
     bool clearError = false,
+    bool? fallbackSaved,
   }) {
     return EnhanceTask(
       id: id,
       name: name,
+      kind: kind,
       audioPath: audioPath,
       tags: tags,
       status: status ?? this.status,
+      progressMessage: clearProgress
+          ? null
+          : (progressMessage ?? this.progressMessage),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      fallbackSaved: fallbackSaved ?? this.fallbackSaved,
+      autoOpenPanel: autoOpenPanel,
     );
   }
 }

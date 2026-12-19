@@ -10,6 +10,8 @@ import '../config/l10n.dart';
 import '../services/inference_api.dart';
 import '../services/providers.dart';
 import '../services/target_db.dart';
+import 'enhance_task_notifier.dart';
+import 'enhance_task_state.dart';
 import 'target_library_state.dart';
 
 class _TargetEngineUnavailable implements Exception {}
@@ -42,11 +44,20 @@ class TargetLibraryNotifier extends StateNotifier<TargetLibraryState> {
     String postprocess = 'both',
   }) async {
     if (state.isProcessing) return null;
+    final initialProgress = _l10n.targetPreparing;
     state = state.copyWith(
       isProcessing: true,
       processingName: name,
-      progressMessage: _l10n.targetPreparing,
+      progressMessage: initialProgress,
       clearError: true,
+    );
+
+    final taskQueue =
+        separate ? _ref.read(enhanceTaskQueueProvider.notifier) : null;
+    final taskId = taskQueue?.startExternalTask(
+      name: name,
+      kind: EnhanceTaskKind.targetSeparate,
+      progressMessage: initialProgress,
     );
 
     try {
@@ -79,11 +90,12 @@ class TargetLibraryNotifier extends StateNotifier<TargetLibraryState> {
         final type = event['type'] as String?;
         switch (type) {
           case 'progress':
-            state = state.copyWith(
-              progressMessage:
-                  sseProgressText(_l10n, event['code'] as String?) ??
-                  (event['message'] as String? ?? _l10n.targetProcessing),
-            );
+            final msg = sseProgressText(_l10n, event['code'] as String?) ??
+                (event['message'] as String? ?? _l10n.targetProcessing);
+            state = state.copyWith(progressMessage: msg);
+            if (taskId != null) {
+              taskQueue?.updateTaskProgress(taskId, msg);
+            }
           case 'stem':
             final stemName = event['name'] as String? ?? 'unknown';
             final filename = event['filename'] as String? ?? '$stemName.wav';
@@ -145,6 +157,9 @@ class TargetLibraryNotifier extends StateNotifier<TargetLibraryState> {
         originalPath: filePath,
       );
       await load();
+      if (taskId != null) {
+        taskQueue?.completeExternalTask(taskId);
+      }
       if (mounted) {
         state = state.copyWith(
           isProcessing: false,
@@ -156,10 +171,13 @@ class TargetLibraryNotifier extends StateNotifier<TargetLibraryState> {
       return item;
     } catch (e, st) {
       debugPrint('[TargetLibrary] add failed: $e\n$st');
+      final message = e is _TargetEngineUnavailable
+          ? _l10n.targetEngineUnavailable
+          : e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      if (taskId != null) {
+        taskQueue?.failExternalTask(taskId, message);
+      }
       if (mounted) {
-        final message = e is _TargetEngineUnavailable
-            ? _l10n.targetEngineUnavailable
-            : e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
         state = state.copyWith(
           isProcessing: false,
           progressMessage: null,

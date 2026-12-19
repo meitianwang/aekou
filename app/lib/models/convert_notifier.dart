@@ -6,6 +6,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'convert_state.dart';
 import 'engine_install_notifier.dart';
+import 'enhance_task_notifier.dart';
+import 'enhance_task_state.dart';
+import 'works_notifier.dart';
 import '../config/l10n.dart';
 import '../services/audio_mixer.dart';
 import '../services/embedded_python.dart';
@@ -40,7 +43,10 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
   /// 按当前 locale 取文案（notifier 无 BuildContext）。
   final AppLocalizations Function() _l10n;
   final VoidCallback? _onEngineUnavailable;
+  final VoidCallback? _onConversionCompleted;
+  final EnhanceTaskNotifier? _taskQueue;
   final Directory? _outputsDir;
+  String? _activeTaskId;
   _SepCacheEntry? _sourceSepCache;
   _SepCacheEntry? _targetSepCache;
 
@@ -50,10 +56,30 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
     this._portalApi,
     this._l10n, {
     VoidCallback? onEngineUnavailable,
+    VoidCallback? onConversionCompleted,
+    EnhanceTaskNotifier? taskQueue,
     Directory? outputsDirectory,
   })  : _onEngineUnavailable = onEngineUnavailable,
+        _onConversionCompleted = onConversionCompleted,
+        _taskQueue = taskQueue,
         _outputsDir = outputsDirectory,
         super(const ConvertState());
+
+  void _updateProgress(
+    String message, {
+    ConvertStatus? status,
+    int? chunksReceived,
+  }) {
+    state = state.copyWith(
+      status: status,
+      chunksReceived: chunksReceived,
+      progressMessage: message,
+    );
+    final taskId = _activeTaskId;
+    if (taskId != null && message.isNotEmpty) {
+      _taskQueue?.updateTaskProgress(taskId, message);
+    }
+  }
 
   void setOriginalTrack(String path, String name) {
     state = state.copyWith(originalTrackPath: path, originalTrackName: name);
@@ -100,6 +126,21 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
   Future<void> startConvert() async {
     if (!state.canConvert) return;
 
+    final initialProgress = _l10n().targetPreparing;
+    final sourceLabel = (state.originalTrackName ?? '').trim();
+    final targetLabel = (state.melodyName ?? '').trim();
+    final taskName = (sourceLabel.isNotEmpty && targetLabel.isNotEmpty)
+        ? '$sourceLabel → $targetLabel'
+        : (targetLabel.isNotEmpty
+            ? targetLabel
+            : (sourceLabel.isNotEmpty ? sourceLabel : _l10n().tuning));
+    final taskId = _taskQueue?.startExternalTask(
+      name: taskName,
+      kind: EnhanceTaskKind.voiceConvert,
+      progressMessage: initialProgress,
+    );
+    _activeTaskId = taskId;
+
     state = state.copyWith(
       status: ConvertStatus.separating,
       chunksReceived: 0,
@@ -108,7 +149,7 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
       clearSourceVocals: true,
       clearTargetVocals: true,
       clearMergedResult: true,
-      progressMessage: _l10n().targetPreparing,
+      progressMessage: initialProgress,
     );
 
     try {
@@ -117,19 +158,36 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
 
       // Step 3: Convert
       await _runConversionPhase(paths.$1, paths.$2);
+
+      if (state.status == ConvertStatus.done) {
+        if (taskId != null) _taskQueue?.completeExternalTask(taskId);
+        _onConversionCompleted?.call();
+      } else if (state.status == ConvertStatus.error) {
+        if (taskId != null) {
+          _taskQueue?.failExternalTask(taskId, state.errorMessage);
+        }
+      }
     } on EngineUnavailableException {
       _onEngineUnavailable?.call();
+      final errMsg = _l10n().errModelMissing;
       state = state.copyWith(
         status: ConvertStatus.error,
-        errorMessage: _l10n().errModelMissing,
+        errorMessage: errMsg,
         progressMessage: '',
       );
+      if (taskId != null) _taskQueue?.failExternalTask(taskId, errMsg);
     } catch (e) {
+      final errMsg = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
       state = state.copyWith(
         status: ConvertStatus.error,
-        errorMessage: e.toString().replaceFirst(RegExp(r'^Exception:\s*'), ''),
+        errorMessage: errMsg,
         progressMessage: '',
       );
+      if (taskId != null) _taskQueue?.failExternalTask(taskId, errMsg);
+    } finally {
+      if (_activeTaskId == taskId) {
+        _activeTaskId = null;
+      }
     }
   }
 
@@ -183,7 +241,7 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
       return (cache!.vocalsPath, cache);
     }
 
-    state = state.copyWith(progressMessage: progressMsg);
+    _updateProgress(progressMsg);
     final result = await _separateAudio(audioPath, sep.model, sep.postprocess, label);
     final entry = _SepCacheEntry(
       key: cacheKey,
@@ -195,9 +253,9 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
 
   /// Run voice conversion and handle stream events.
   Future<void> _runConversionPhase(String originalPath, String melodyPath) async {
-    state = state.copyWith(
+    _updateProgress(
+      _l10n().progressStartingConversion,
       status: ConvertStatus.converting,
-      progressMessage: _l10n().progressStartingConversion,
     );
 
     await for (final event in _api.convert(
@@ -213,17 +271,16 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
       switch (type) {
         case 'progress':
           if (state.chunksReceived == 0) {
-            state = state.copyWith(
-              progressMessage:
-                  sseProgressText(_l10n(), event['code'] as String?) ??
-                      _l10n().converting,
+            _updateProgress(
+              sseProgressText(_l10n(), event['code'] as String?) ??
+                  _l10n().converting,
             );
           }
         case 'chunk':
           final nextCount = state.chunksReceived + 1;
-          state = state.copyWith(
+          _updateProgress(
+            _l10n().progressConvertingChunks(nextCount),
             chunksReceived: nextCount,
-            progressMessage: _l10n().progressConvertingChunks(nextCount),
           );
         case 'done':
           await _saveConversionResult(event);
@@ -278,7 +335,7 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
 
     String? mergedPath;
     if (state.mergeWithInstrumental && instrumentalSource != null) {
-      state = state.copyWith(progressMessage: _l10n().progressMixingInstrumental);
+      _updateProgress(_l10n().progressMixingInstrumental);
       mergedPath = await AudioMixer.mix(
         vocalsPath: filePath,
         instrumentalPath: instrumentalSource,
@@ -427,8 +484,8 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
           final stageFallback = label == 'source'
               ? _l10n().progressSeparatingSource
               : _l10n().progressSeparatingTarget;
-          state = state.copyWith(
-            progressMessage: code == 'separating'
+          _updateProgress(
+            code == 'separating'
                 ? stageFallback
                 : (sseProgressText(_l10n(), code) ?? stageFallback),
           );
@@ -556,6 +613,10 @@ final convertProvider =
     historyDb,
     portalApi,
     () => lookupAppLocalizations(ref.read(appLocaleProvider)),
+    taskQueue: ref.read(enhanceTaskQueueProvider.notifier),
+    onConversionCompleted: () {
+      ref.read(worksProvider.notifier).loadWorks();
+    },
     onEngineUnavailable: () {
       final notifier = ref.read(engineInstallProvider.notifier);
       notifier.showOverlay();

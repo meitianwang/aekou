@@ -1585,6 +1585,48 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'正在合成目标伴奏...'**
   String get progressMixingInstrumental;
+
+  /// No description provided for @taskKindEnhance.
+  ///
+  /// In zh, this message translates to:
+  /// **'音色增强'**
+  String get taskKindEnhance;
+
+  /// No description provided for @taskKindTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'曲库分离'**
+  String get taskKindTarget;
+
+  /// No description provided for @taskKindConvert.
+  ///
+  /// In zh, this message translates to:
+  /// **'调音转换'**
+  String get taskKindConvert;
+
+  /// No description provided for @taskKindExtract.
+  ///
+  /// In zh, this message translates to:
+  /// **'音频提取'**
+  String get taskKindExtract;
+
+  /// No description provided for @taskKindEngine.
+  ///
+  /// In zh, this message translates to:
+  /// **'引擎下载'**
+  String get taskKindEngine;
+
+  /// No description provided for @taskFailedGeneral.
+  ///
+  /// In zh, this message translates to:
+  /// **'失败'**
+  String get taskFailedGeneral;
+
+  /// No description provided for @conversionDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'转换完成'**
+  String get conversionDone;
 }
 
 class _AppLocalizationsDelegate
