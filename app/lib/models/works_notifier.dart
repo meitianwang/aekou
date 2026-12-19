@@ -1,15 +1,28 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/history_db.dart';
 import '../services/portal_api.dart';
 import '../services/providers.dart';
+import 'mixer_notifier.dart';
+import 'mixer_state.dart';
 import 'works_state.dart';
 
 class WorksNotifier extends StateNotifier<WorksState> {
   final PortalApi _api;
   final HistoryDB _historyDb;
+  final void Function(List<WorkItem> works)? _onWorksLoaded;
+  final void Function(String deletedId)? _onWorkDeleted;
 
-  WorksNotifier(this._api, this._historyDb) : super(const WorksState());
+  WorksNotifier(
+    this._api,
+    this._historyDb, {
+    void Function(List<WorkItem> works)? onWorksLoaded,
+    void Function(String deletedId)? onWorkDeleted,
+  }) : _onWorksLoaded = onWorksLoaded,
+       _onWorkDeleted = onWorkDeleted,
+       super(const WorksState());
 
   /// Extract a user-friendly error message from an exception.
   String _friendlyError(Object e) {
@@ -23,6 +36,7 @@ class WorksNotifier extends StateNotifier<WorksState> {
       final raw = await _api.fetchWorks();
       final works = raw.map((e) => WorkItem.fromJson(e)).toList();
       state = state.copyWith(works: works, isLoading: false);
+      _onWorksLoaded?.call(works);
     } catch (e) {
       debugPrint('[Works] Failed to load works: $e');
       state = state.copyWith(isLoading: false, error: _friendlyError(e));
@@ -64,6 +78,7 @@ class WorksNotifier extends StateNotifier<WorksState> {
       state = state.copyWith(
         works: state.works.where((w) => w.id != id).toList(),
       );
+      _onWorkDeleted?.call(id);
     } catch (e) {
       debugPrint('[Works] Failed to delete work: $e');
       state = state.copyWith(error: _friendlyError(e));
@@ -73,5 +88,27 @@ class WorksNotifier extends StateNotifier<WorksState> {
 
 final worksProvider = StateNotifierProvider<WorksNotifier, WorksState>((ref) {
   final api = ref.read(portalApiProvider);
-  return WorksNotifier(api, ref.read(historyDbProvider));
+  return WorksNotifier(
+    api,
+    ref.read(historyDbProvider),
+    onWorksLoaded: (works) {
+      final queueItems = works
+          .map((w) => w.toQueueItem())
+          .whereType<PlayQueueItem>()
+          .toList();
+      unawaited(
+        ref.read(mixerProvider.notifier).syncQueueWithLibrary(
+          queueItems,
+          loadFirstIfEmpty: true,
+        ),
+      );
+    },
+    onWorkDeleted: (deletedId) {
+      final mixer = ref.read(mixerProvider);
+      final idx = mixer.queue.indexWhere((q) => q.id == deletedId);
+      if (idx >= 0) {
+        unawaited(ref.read(mixerProvider.notifier).removeFromQueue(idx));
+      }
+    },
+  );
 });

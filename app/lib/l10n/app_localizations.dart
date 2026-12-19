@@ -1627,6 +1627,144 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'转换完成'**
   String get conversionDone;
+
+  /// No description provided for @playQueue.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放队列'**
+  String get playQueue;
+
+  /// No description provided for @playQueueCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放队列 ({count})'**
+  String playQueueCount(int count);
+
+  /// No description provided for @playNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一首播放'**
+  String get playNext;
+
+  /// No description provided for @addedToPlayNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'已加入下一首播放'**
+  String get addedToPlayNext;
+
+  /// No description provided for @removeFromQueue.
+  ///
+  /// In zh, this message translates to:
+  /// **'从队列移除'**
+  String get removeFromQueue;
+
+  /// No description provided for @clearQueue.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空队列'**
+  String get clearQueue;
+
+  /// No description provided for @emptyQueue.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放队列为空'**
+  String get emptyQueue;
+
+  /// No description provided for @emptyQueueLoadWorks.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载全部作品'**
+  String get emptyQueueLoadWorks;
+
+  /// No description provided for @modeRepeatAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'列表循环'**
+  String get modeRepeatAll;
+
+  /// No description provided for @modeRepeatOne.
+  ///
+  /// In zh, this message translates to:
+  /// **'单曲循环'**
+  String get modeRepeatOne;
+
+  /// No description provided for @modeShuffle.
+  ///
+  /// In zh, this message translates to:
+  /// **'随机播放'**
+  String get modeShuffle;
+
+  /// No description provided for @modeSequential.
+  ///
+  /// In zh, this message translates to:
+  /// **'顺序播放'**
+  String get modeSequential;
+
+  /// No description provided for @mute.
+  ///
+  /// In zh, this message translates to:
+  /// **'静音'**
+  String get mute;
+
+  /// No description provided for @unmute.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消静音'**
+  String get unmute;
+
+  /// No description provided for @playbackSpeed.
+  ///
+  /// In zh, this message translates to:
+  /// **'倍速'**
+  String get playbackSpeed;
+
+  /// No description provided for @playbackSpeedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放倍速 · 氛围调节'**
+  String get playbackSpeedTitle;
+
+  /// No description provided for @speedSlowVibe.
+  ///
+  /// In zh, this message translates to:
+  /// **'慢放氛围'**
+  String get speedSlowVibe;
+
+  /// No description provided for @speedSlightlySlow.
+  ///
+  /// In zh, this message translates to:
+  /// **'微慢抒情'**
+  String get speedSlightlySlow;
+
+  /// No description provided for @speedNormal.
+  ///
+  /// In zh, this message translates to:
+  /// **'原速'**
+  String get speedNormal;
+
+  /// No description provided for @speedUpbeat.
+  ///
+  /// In zh, this message translates to:
+  /// **'轻快律动'**
+  String get speedUpbeat;
+
+  /// No description provided for @speedFast.
+  ///
+  /// In zh, this message translates to:
+  /// **'倍速'**
+  String get speedFast;
+
+  /// No description provided for @speedReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复原速'**
+  String get speedReset;
+
+  /// No description provided for @nowPlaying.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在播放'**
+  String get nowPlaying;
 }
 
 class _AppLocalizationsDelegate

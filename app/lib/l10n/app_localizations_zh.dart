@@ -812,4 +812,75 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get conversionDone => '转换完成';
+
+  @override
+  String get playQueue => '播放队列';
+
+  @override
+  String playQueueCount(int count) {
+    return '播放队列 ($count)';
+  }
+
+  @override
+  String get playNext => '下一首播放';
+
+  @override
+  String get addedToPlayNext => '已加入下一首播放';
+
+  @override
+  String get removeFromQueue => '从队列移除';
+
+  @override
+  String get clearQueue => '清空队列';
+
+  @override
+  String get emptyQueue => '播放队列为空';
+
+  @override
+  String get emptyQueueLoadWorks => '加载全部作品';
+
+  @override
+  String get modeRepeatAll => '列表循环';
+
+  @override
+  String get modeRepeatOne => '单曲循环';
+
+  @override
+  String get modeShuffle => '随机播放';
+
+  @override
+  String get modeSequential => '顺序播放';
+
+  @override
+  String get mute => '静音';
+
+  @override
+  String get unmute => '取消静音';
+
+  @override
+  String get playbackSpeed => '倍速';
+
+  @override
+  String get playbackSpeedTitle => '播放倍速 · 氛围调节';
+
+  @override
+  String get speedSlowVibe => '慢放氛围';
+
+  @override
+  String get speedSlightlySlow => '微慢抒情';
+
+  @override
+  String get speedNormal => '原速';
+
+  @override
+  String get speedUpbeat => '轻快律动';
+
+  @override
+  String get speedFast => '倍速';
+
+  @override
+  String get speedReset => '恢复原速';
+
+  @override
+  String get nowPlaying => '正在播放';
 }

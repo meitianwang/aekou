@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/l10n.dart';
-import '../../models/works_state.dart';
+import '../../models/mixer_notifier.dart';
+import '../../models/mixer_state.dart';
 import '../../models/works_notifier.dart';
+import '../../models/works_state.dart';
+import '../../services/providers.dart';
 
 class WorksScreen extends ConsumerStatefulWidget {
   const WorksScreen({super.key});
@@ -21,11 +24,60 @@ class _WorksScreenState extends ConsumerState<WorksScreen> {
     Future.microtask(() => ref.read(worksProvider.notifier).loadWorks());
   }
 
+  List<WorkItem> _filteredItems(WorksState state) {
+    return state.works
+        .where((item) => item.withInstrumental == _withInstrumental)
+        .toList();
+  }
+
+  Future<void> _playTabAt(List<WorkItem> tabItems, int clickedIndex) async {
+    final clicked = tabItems[clickedIndex];
+    final mixer = ref.read(mixerProvider);
+    final mixerNotifier = ref.read(mixerProvider.notifier);
+
+    if (mixer.currentQueueItem?.id == clicked.id && mixer.hasContent) {
+      await mixerNotifier.togglePlayPause();
+      return;
+    }
+
+    final queueItems = <PlayQueueItem>[];
+    var targetQueueIndex = 0;
+    for (var i = 0; i < tabItems.length; i++) {
+      final q = tabItems[i].toQueueItem();
+      if (q != null) {
+        if (i == clickedIndex) {
+          targetQueueIndex = queueItems.length;
+        }
+        queueItems.add(q);
+      }
+    }
+
+    if (queueItems.isEmpty) return;
+    await mixerNotifier.setQueueAndPlay(
+      queueItems,
+      initialIndex: targetQueueIndex,
+      autoPlay: true,
+    );
+  }
+
+  Future<void> _playAllInTab(List<WorkItem> tabItems) async {
+    final queueItems = tabItems
+        .map((w) => w.toQueueItem())
+        .whereType<PlayQueueItem>()
+        .toList();
+    if (queueItems.isEmpty) return;
+    await ref
+        .read(mixerProvider.notifier)
+        .setQueueAndPlay(queueItems, initialIndex: 0, autoPlay: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final state = ref.watch(worksProvider);
     final notifier = ref.read(worksProvider.notifier);
+    final mixer = ref.watch(mixerProvider);
+    final tabItems = _filteredItems(state);
 
     return Column(
       children: [
@@ -41,6 +93,17 @@ class _WorksScreenState extends ConsumerState<WorksScreen> {
                 ),
               ),
               const Spacer(),
+              if (tabItems.isNotEmpty) ...[
+                TextButton.icon(
+                  onPressed: () => _playAllInTab(tabItems),
+                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                  label: Text(context.l10n.playAll),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
               SegmentedButton<bool>(
                 segments: [
                   ButtonSegment(
@@ -69,7 +132,7 @@ class _WorksScreenState extends ConsumerState<WorksScreen> {
         ),
         const SizedBox(height: 8),
         // Content
-        Expanded(child: _buildContent(theme, state, notifier)),
+        Expanded(child: _buildContent(theme, state, tabItems, mixer, notifier)),
       ],
     );
   }
@@ -77,6 +140,8 @@ class _WorksScreenState extends ConsumerState<WorksScreen> {
   Widget _buildContent(
     ThemeData theme,
     WorksState state,
+    List<WorkItem> items,
+    MixerState mixer,
     WorksNotifier notifier,
   ) {
     if (state.isLoading && state.works.isEmpty) {
@@ -134,9 +199,6 @@ class _WorksScreenState extends ConsumerState<WorksScreen> {
       );
     }
 
-    final items = state.works
-        .where((item) => item.withInstrumental == _withInstrumental)
-        .toList();
     if (items.isEmpty) {
       return Center(
         child: Column(
@@ -157,15 +219,37 @@ class _WorksScreenState extends ConsumerState<WorksScreen> {
       );
     }
 
+    final activeId = mixer.currentQueueItem?.id;
+
     return RefreshIndicator(
       onRefresh: notifier.loadWorks,
       child: ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: items.length,
-        itemBuilder: (context, index) => _WorkCard(
-          item: items[index],
-          onDelete: () => _confirmDelete(items[index], notifier),
-        ),
+        itemBuilder: (context, index) {
+          final item = items[index];
+          final isCurrent = activeId == item.id;
+          final isPlaying = isCurrent && mixer.isPlaying;
+          final qItem = item.toQueueItem();
+
+          return _WorkCard(
+            item: item,
+            isCurrent: isCurrent,
+            isPlaying: isPlaying,
+            onTap: qItem == null ? null : () => _playTabAt(items, index),
+            onPlayNext: qItem == null || isCurrent
+                ? null
+                : () {
+                    ref.read(mixerProvider.notifier).playNextInQueue(qItem);
+                    ref.read(appToastProvider.notifier).state = (
+                      title: context.l10n.addedToPlayNext,
+                      subtitle: item.displayTitle,
+                      isSuccess: true,
+                    );
+                  },
+            onDelete: () => _confirmDelete(item, notifier),
+          );
+        },
       ),
     );
   }
@@ -199,9 +283,20 @@ class _WorksScreenState extends ConsumerState<WorksScreen> {
 
 class _WorkCard extends StatelessWidget {
   final WorkItem item;
+  final bool isCurrent;
+  final bool isPlaying;
+  final VoidCallback? onTap;
+  final VoidCallback? onPlayNext;
   final VoidCallback onDelete;
 
-  const _WorkCard({required this.item, required this.onDelete});
+  const _WorkCard({
+    required this.item,
+    required this.isCurrent,
+    required this.isPlaying,
+    required this.onTap,
+    this.onPlayNext,
+    required this.onDelete,
+  });
 
   String _fmtDate(DateTime dt) {
     String pad(int n) => n.toString().padLeft(2, '0');
@@ -220,66 +315,81 @@ class _WorkCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            // Color indicator
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: _parseColor(item.coverColor),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.music_note_rounded,
-                  size: 20,
-                  color: Colors.white.withValues(alpha: 0.8),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              // Original color indicator with music note (or equalizer when active)
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: _parseColor(item.coverColor),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Center(
+                  child: Icon(
+                    isPlaying
+                        ? Icons.equalizer_rounded
+                        : Icons.music_note_rounded,
+                    size: 20,
+                    color: Colors.white.withValues(alpha: 0.8),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            // Info
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+              const SizedBox(width: 12),
+              // Info
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.displayTitle,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: isCurrent ? theme.colorScheme.primary : null,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
                     ),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${item.sourceName} → ${item.targetName}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.outline,
+                    const SizedBox(height: 2),
+                    Text(
+                      '${cleanAudioTitle(item.sourceName)} → ${cleanAudioTitle(item.targetName)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.outline,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
                     ),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${_fmtDate(item.createdAt)} · ${_fmtDuration(item.durationSeconds)}',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.outline,
+                    const SizedBox(height: 2),
+                    Text(
+                      '${_fmtDate(item.createdAt)} · ${_fmtDuration(item.durationSeconds)}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.outline,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            // Actions
-            IconButton(
-              icon: const Icon(Icons.delete_outline, size: 20),
-              onPressed: onDelete,
-              visualDensity: VisualDensity.compact,
-            ),
-          ],
+              // Actions
+              if (onPlayNext != null)
+                IconButton(
+                  icon: const Icon(Icons.playlist_play_rounded, size: 20),
+                  tooltip: context.l10n.playNext,
+                  onPressed: onPlayNext,
+                  visualDensity: VisualDensity.compact,
+                ),
+              IconButton(
+                icon: const Icon(Icons.delete_outline, size: 20),
+                tooltip: context.l10n.delete,
+                onPressed: onDelete,
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
         ),
       ),
     );

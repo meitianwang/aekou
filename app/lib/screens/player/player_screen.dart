@@ -1,10 +1,13 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../config/l10n.dart';
-import '../../models/mixer_state.dart';
 import '../../models/mixer_notifier.dart';
+import '../../models/mixer_state.dart';
+import '../../models/works_notifier.dart';
 import '../../services/providers.dart';
 import '../../widgets/works_list_panel.dart';
 
@@ -30,31 +33,50 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   @override
   void initState() {
     super.initState();
-    // Auto-load most recent work if mixer is empty
-    WidgetsBinding.instance.addPostFrameCallback((_) => _autoLoadLatest());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _autoLoadQueue());
   }
 
-  Future<void> _autoLoadLatest() async {
+  Future<void> _autoLoadQueue() async {
     if (_autoLoadAttempted) return;
     _autoLoadAttempted = true;
 
+    final existing = ref.read(mixerProvider);
+    if (existing.hasContent && existing.queue.isNotEmpty) return;
+
+    await ref.read(worksProvider.notifier).loadWorks();
+    if (!mounted) return;
+
     final mixer = ref.read(mixerProvider);
-    if (mixer.hasContent) return;
+    if (mixer.hasContent && mixer.queue.isNotEmpty) return;
 
-    final items = await ref.read(historyDbProvider).loadHistory();
-    if (items.isEmpty || !mounted) return;
+    final historyItems = await ref.read(historyDbProvider).loadHistory();
+    if (historyItems.isEmpty || !mounted) return;
 
-    // Load the most recent item
-    final latest = items.first;
-    final path = await ref.read(historyDbProvider).getWavPath(latest.id);
-    if (path != null && mounted) {
-      ref.read(mixerProvider.notifier).loadTracks(
-        originalStems: {},
-        aiVocalsPath: path,
-        title: latest.targetName.isNotEmpty
-            ? latest.targetName
-            : latest.sourceName,
-      );
+    final fallbackQueue = <PlayQueueItem>[];
+    for (final h in historyItems) {
+      final path = await ref.read(historyDbProvider).getWavPath(h.id);
+      if (path != null) {
+        final instPath = await ref
+            .read(historyDbProvider)
+            .getInstrumentalPath(h.id);
+        fallbackQueue.add(
+          PlayQueueItem(
+            id: h.id,
+            title: '${h.sourceName} → ${h.targetName}',
+            sourceName: h.sourceName,
+            targetName: h.targetName,
+            vocalsPath: path,
+            instrumentalPath: instPath,
+            withInstrumental: h.id.endsWith('_mix') || instPath != null,
+          ),
+        );
+      }
+    }
+
+    if (fallbackQueue.isNotEmpty && mounted) {
+      await ref
+          .read(mixerProvider.notifier)
+          .syncQueueWithLibrary(fallbackQueue, loadFirstIfEmpty: true);
     }
   }
 
@@ -122,7 +144,11 @@ class _TopBar extends StatelessWidget {
             child: IconButton(
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
-              icon: Icon(Icons.expand_more_rounded, size: 28, color: theme.colorScheme.onSurfaceVariant),
+              icon: Icon(
+                Icons.expand_more_rounded,
+                size: 28,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
               onPressed: () => context.go('/works'),
             ),
           ),
@@ -140,21 +166,35 @@ class _TopBar extends StatelessWidget {
                 ],
                 // Player mode label
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surface.withValues(alpha: 0.4),
-                    border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.2)),
+                    border: Border.all(
+                      color: theme.colorScheme.outlineVariant.withValues(
+                        alpha: 0.2,
+                      ),
+                    ),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.headphones_rounded, size: 16, color: theme.colorScheme.onSurfaceVariant),
-                      const SizedBox(width: 6),
-                      Text(context.l10n.playerMode, style: theme.textTheme.labelMedium?.copyWith(
+                      Icon(
+                        Icons.headphones_rounded,
+                        size: 16,
                         color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
-                      )),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        context.l10n.playerMode,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -184,30 +224,38 @@ class _ABToggleChip extends StatelessWidget {
       child: InkWell(
         onTap: canToggle
             ? () => notifier.setABSource(
-                  isAI ? PlaybackSource.original : PlaybackSource.ai,
-                )
+                isAI ? PlaybackSource.original : PlaybackSource.ai,
+              )
             : null,
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
-            color: isAI ? theme.colorScheme.primary : theme.colorScheme.surface.withValues(alpha: 0.3),
+            color: isAI
+                ? theme.colorScheme.primary
+                : theme.colorScheme.surface.withValues(alpha: 0.3),
             border: Border.all(
-              color: isAI ? theme.colorScheme.primary : theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+              color: isAI
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
             ),
             borderRadius: BorderRadius.circular(20),
-            boxShadow: isAI ? [
-              BoxShadow(
-                color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              )
-            ] : null,
+            boxShadow: isAI
+                ? [
+                    BoxShadow(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
           child: Text(
             isAI ? context.l10n.aiSinging : context.l10n.originalSinging,
             style: theme.textTheme.labelMedium?.copyWith(
-              color: isAI ? theme.colorScheme.onPrimary : theme.colorScheme.onSurfaceVariant,
+              color: isAI
+                  ? theme.colorScheme.onPrimary
+                  : theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -266,12 +314,15 @@ class _MainContent extends StatelessWidget {
         if (constraints.maxWidth >= 640) {
           return Row(
             children: [
-              // Left: vinyl disc + tonearm (narrower — disc is the focus)
+              // Left: vinyl disc + tonearm
               Expanded(
                 flex: 5,
-                child: _VinylArea(isPlaying: mixer.isPlaying),
+                child: _VinylArea(
+                  isPlaying: mixer.isPlaying,
+                  playbackSpeed: mixer.playbackSpeed,
+                ),
               ),
-              // Right: song info + lyrics (wider — text needs room)
+              // Right: song info + lyrics
               Expanded(
                 flex: 6,
                 child: _InfoLyricsPanel(mixer: mixer),
@@ -284,7 +335,10 @@ class _MainContent extends StatelessWidget {
           children: [
             Expanded(
               flex: 5,
-              child: _VinylArea(isPlaying: mixer.isPlaying),
+              child: _VinylArea(
+                isPlaying: mixer.isPlaying,
+                playbackSpeed: mixer.playbackSpeed,
+              ),
             ),
             Expanded(
               flex: 4,
@@ -303,40 +357,32 @@ class _MainContent extends StatelessWidget {
 
 class _VinylArea extends StatelessWidget {
   final bool isPlaying;
-  const _VinylArea({required this.isPlaying});
+  final double playbackSpeed;
+  const _VinylArea({required this.isPlaying, required this.playbackSpeed});
 
   @override
   Widget build(BuildContext context) {
-    // Use LayoutBuilder so the tonearm tracks the disc position at any window height.
     return LayoutBuilder(
       builder: (context, constraints) {
         final h = constraints.maxHeight;
         final w = constraints.maxWidth;
-
-        // Padding(top: topPad) shifts disc center to 55% of area height.
-        // Center + Padding(top:T) → disc center = h/2 + T/2.  T = 0.1*h → center = 0.55*h.
         final topPad = h * 0.10;
-
-        // Compute the disc radius that _VinylDisc will produce given its available constraints.
-        // _VinylDisc sees maxWidth=w, maxHeight=(h-topPad) due to the Padding.
         final discRadius = min(min(w, h - topPad) * 0.85, 400.0) / 2;
         final discCenterY = h * 0.55;
         final discTop = discCenterY - discRadius;
-
-        // Tonearm SizedBox is 100×160. Pivot is at SizedBox y=16.
-        // We want pivot ~20px above disc top → tonearmTop = discTop - 16 - 20.
         final tonearmTop = max(10.0, discTop - 36.0);
 
         return Stack(
           children: [
-            // Disc — visually centered at 55% of vinyl area height
             Center(
               child: Padding(
                 padding: EdgeInsets.only(top: topPad),
-                child: _VinylDisc(isPlaying: isPlaying),
+                child: _VinylDisc(
+                  isPlaying: isPlaying,
+                  playbackSpeed: playbackSpeed,
+                ),
               ),
             ),
-            // Tonearm — positioned relative to disc so needle always lands in groove
             Positioned(
               top: tonearmTop,
               left: 0,
@@ -352,20 +398,25 @@ class _VinylArea extends StatelessWidget {
 
 class _VinylDisc extends StatefulWidget {
   final bool isPlaying;
-  const _VinylDisc({required this.isPlaying});
+  final double playbackSpeed;
+  const _VinylDisc({required this.isPlaying, required this.playbackSpeed});
 
   @override
   State<_VinylDisc> createState() => _VinylDiscState();
 }
 
-class _VinylDiscState extends State<_VinylDisc> with SingleTickerProviderStateMixin {
+class _VinylDiscState extends State<_VinylDisc>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+
+  Duration _durationFor(double speed) =>
+      Duration(milliseconds: (20000 / speed.clamp(0.5, 2.0)).round());
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
-      duration: const Duration(seconds: 20),
+      duration: _durationFor(widget.playbackSpeed),
       vsync: this,
     );
     if (widget.isPlaying) _controller.repeat();
@@ -374,6 +425,10 @@ class _VinylDiscState extends State<_VinylDisc> with SingleTickerProviderStateMi
   @override
   void didUpdateWidget(_VinylDisc oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if ((widget.playbackSpeed - oldWidget.playbackSpeed).abs() > 0.01) {
+      _controller.duration = _durationFor(widget.playbackSpeed);
+      if (widget.isPlaying) _controller.repeat();
+    }
     if (widget.isPlaying && !oldWidget.isPlaying) {
       _controller.repeat();
     } else if (!widget.isPlaying && oldWidget.isPlaying) {
@@ -391,7 +446,7 @@ class _VinylDiscState extends State<_VinylDisc> with SingleTickerProviderStateMi
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accent = theme.colorScheme.primary;
-    // Responsive size: fill parent but cap at 320
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxDim = min(constraints.maxWidth, constraints.maxHeight);
@@ -508,7 +563,7 @@ class _VinylPainter extends CustomPainter {
       highlightPaint,
     );
 
-    // Inner label circle (the colored center — like a red label, but using accent)
+    // Inner label circle (the colored center — using theme primary accent)
     final labelRadius = radius * 0.35;
     final gradient = RadialGradient(
       colors: [
@@ -552,12 +607,12 @@ class _Tonearm extends StatefulWidget {
   State<_Tonearm> createState() => _TonearmState();
 }
 
-class _TonearmState extends State<_Tonearm> with SingleTickerProviderStateMixin {
+class _TonearmState extends State<_Tonearm>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _armController;
   late final Animation<double> _armAngle;
 
-  // Tonearm rests at -30° (lifted), plays at 0° (on record)
-  static const _restAngle = -0.5; // radians (~-28°)
+  static const _restAngle = -0.5;
   static const _playAngle = 0.0;
 
   @override
@@ -597,7 +652,7 @@ class _TonearmState extends State<_Tonearm> with SingleTickerProviderStateMixin 
       animation: _armAngle,
       builder: (context, child) {
         return Transform(
-          alignment: const Alignment(0.18, -0.8), // pivot near the top circle
+          alignment: const Alignment(0.18, -0.8),
           transform: Matrix4.rotationZ(_armAngle.value),
           child: child,
         );
@@ -627,7 +682,6 @@ class _TonearmPainter extends CustomPainter {
     final pivotX = size.width * 0.6;
     final pivotY = size.height * 0.08;
 
-    // Arm body — from pivot down to needle
     final armPaint = Paint()
       ..color = armColor.withValues(alpha: 0.85)
       ..strokeWidth = 3.0
@@ -640,7 +694,6 @@ class _TonearmPainter extends CustomPainter {
       ..lineTo(pivotX - 18, size.height * 0.65);
     canvas.drawPath(path, armPaint);
 
-    // Head piece (cartridge)
     final headPaint = Paint()
       ..color = armColor
       ..strokeWidth = 5.0
@@ -651,7 +704,6 @@ class _TonearmPainter extends CustomPainter {
       headPaint,
     );
 
-    // Pivot circle
     canvas.drawCircle(
       Offset(pivotX, pivotY),
       7,
@@ -679,17 +731,24 @@ class _InfoLyricsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final title = mixer.title?.trim().isNotEmpty == true
-        ? mixer.title!
+    final title = mixer.cleanTitle.isNotEmpty
+        ? mixer.cleanTitle
         : mixer.tracks.isNotEmpty
-        ? trackLabel(
-            context,
-            mixer.tracks.values.first.trackId,
-            label: mixer.tracks.values.first.label,
+        ? cleanAudioTitle(
+            trackLabel(
+              context,
+              mixer.tracks.values.first.trackId,
+              label: mixer.tracks.values.first.label,
+            ),
           )
         : '';
+    final modeText = mixer.abSource == PlaybackSource.ai
+        ? context.l10n.aiSinging
+        : context.l10n.originalSinging;
+    final artistText = mixer.cleanArtist.isNotEmpty
+        ? mixer.cleanArtist
+        : 'Aekou';
 
-    // Use LayoutBuilder so the title top aligns nicely with the disc without squishing lyrics.
     return LayoutBuilder(
       builder: (context, constraints) {
         final topPad = (constraints.maxHeight * 0.10).clamp(16.0, 100.0);
@@ -719,7 +778,10 @@ class _InfoLyricsPanel extends StatelessWidget {
                   ),
                   // Tag chip
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: mixer.abSource == PlaybackSource.ai
                           ? theme.colorScheme.primary.withValues(alpha: 0.2)
@@ -730,16 +792,22 @@ class _InfoLyricsPanel extends StatelessWidget {
                             : theme.colorScheme.outlineVariant,
                       ),
                       borderRadius: BorderRadius.circular(8),
-                      boxShadow: mixer.abSource == PlaybackSource.ai ? [
-                        BoxShadow(
-                          color: theme.colorScheme.primary.withValues(alpha: 0.2),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        )
-                      ] : null,
+                      boxShadow: mixer.abSource == PlaybackSource.ai
+                          ? [
+                              BoxShadow(
+                                color: theme.colorScheme.primary.withValues(
+                                  alpha: 0.2,
+                                ),
+                                blurRadius: 10,
+                                offset: const Offset(0, 2),
+                              ),
+                            ]
+                          : null,
                     ),
                     child: Text(
-                      mixer.abSource == PlaybackSource.ai ? 'AI' : context.l10n.originalSinging,
+                      mixer.abSource == PlaybackSource.ai
+                          ? 'AI'
+                          : context.l10n.originalSinging,
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontSize: 12,
                         color: mixer.abSource == PlaybackSource.ai
@@ -754,9 +822,11 @@ class _InfoLyricsPanel extends StatelessWidget {
               const SizedBox(height: 12),
               // Metadata line
               Text(
-                '${context.l10n.aiSinging} · Aekou',
+                '$modeText · $artistText',
                 style: theme.textTheme.titleMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+                  color: theme.colorScheme.onSurfaceVariant.withValues(
+                    alpha: 0.8,
+                  ),
                   fontWeight: FontWeight.w500,
                   letterSpacing: 0.5,
                 ),
@@ -780,7 +850,9 @@ class _InfoLyricsPanel extends StatelessWidget {
                   child: Text(
                     context.l10n.noLyrics,
                     style: theme.textTheme.titleLarge?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.6,
+                      ),
                       fontWeight: FontWeight.w300,
                       letterSpacing: 2.0,
                     ),
@@ -799,23 +871,36 @@ class _InfoLyricsPanel extends StatelessWidget {
 // Bottom Bar — transport controls + volume
 // ═══════════════════════════════════════
 
-class _BottomBar extends ConsumerWidget {
+class _BottomBar extends ConsumerStatefulWidget {
   final MixerState mixer;
   final MixerNotifier notifier;
   const _BottomBar({required this.mixer, required this.notifier});
 
+  @override
+  ConsumerState<_BottomBar> createState() => _BottomBarState();
+}
+
+class _BottomBarState extends ConsumerState<_BottomBar> {
+  double? _dragMs;
+
   static String _fmt(Duration d) {
-    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final totalSeconds = d.inSeconds.clamp(0, 359999);
+    final m = (totalSeconds ~/ 60).toString().padLeft(2, '0');
+    final s = (totalSeconds % 60).toString().padLeft(2, '0');
     return '$m:$s';
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final mixer = widget.mixer;
+    final notifier = widget.notifier;
     final theme = Theme.of(context);
     final posMs = mixer.position.inMilliseconds.toDouble();
     final durMs = mixer.duration.inMilliseconds.toDouble();
     final maxVal = durMs > 0 ? durMs : 1.0;
+    final sliderVal = (_dragMs ?? posMs).clamp(0.0, maxVal);
+    final canControl = mixer.hasContent || mixer.queue.isNotEmpty;
+    final isSpeedActive = (mixer.playbackSpeed - 1.0).abs() >= 0.01;
 
     return Container(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
@@ -839,23 +924,36 @@ class _BottomBar extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Progress slider (full width, thin)
+          // Progress slider (full width, thin — original look)
           SizedBox(
             height: 24,
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 trackHeight: 4,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6, elevation: 4),
+                thumbShape: const RoundSliderThumbShape(
+                  enabledThumbRadius: 6,
+                  elevation: 4,
+                ),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
                 activeTrackColor: theme.colorScheme.primary,
-                inactiveTrackColor: theme.colorScheme.onSurface.withValues(alpha: 0.1),
+                inactiveTrackColor: theme.colorScheme.onSurface.withValues(
+                  alpha: 0.1,
+                ),
                 thumbColor: Colors.white,
                 trackShape: const RectangularSliderTrackShape(),
               ),
               child: Slider(
-                value: mixer.hasContent ? posMs.clamp(0, maxVal) : 0,
+                value: mixer.hasContent ? sliderVal : 0,
                 max: maxVal,
-                onChanged: mixer.hasContent ? (v) => notifier.seek(Duration(milliseconds: v.round())) : null,
+                onChanged: mixer.hasContent
+                    ? (v) => setState(() => _dragMs = v)
+                    : null,
+                onChangeEnd: mixer.hasContent
+                    ? (v) {
+                        setState(() => _dragMs = null);
+                        notifier.seek(Duration(milliseconds: v.round()));
+                      }
+                    : null,
               ),
             ),
           ),
@@ -864,110 +962,229 @@ class _BottomBar extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
             child: Row(
               children: [
-                // ── Left section: extra buttons + time ──
-                _BottomIconBtn(Icons.queue_music_rounded, context.l10n.myWorks, () {
-                  _showWorksList(context, ref);
-                }),
-                _BottomIconBtn(Icons.lyrics_outlined, context.l10n.lyricsToggle, () {
-                  // TODO: toggle lyrics overlay
-                }),
-                const SizedBox(width: 8),
-                // Time display
-                Text(
-                  mixer.hasContent ? '${_fmt(mixer.position)} / ${_fmt(mixer.duration)}' : '--:-- / --:--',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-                    fontFamily: 'monospace',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-
-                const Spacer(),
-
-                // ── Center section: transport ──
-                // Previous
-                IconButton(
-                  icon: const Icon(Icons.skip_previous_rounded),
-                  iconSize: 32,
-                  color: theme.colorScheme.onSurface,
-                  tooltip: context.l10n.prevTrack,
-                  onPressed: mixer.hasContent ? () => _prevTrack(ref) : null,
-                ),
-                // Play / Pause
-                Container(
-                  width: 64,
-                  height: 64,
-                  margin: const EdgeInsets.symmetric(horizontal: 24),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    boxShadow: mixer.isPlaying ? [
-                      BoxShadow(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.4),
-                        blurRadius: 20,
-                        spreadRadius: 2,
-                        offset: const Offset(0, 4),
+                // ── Left section: queue + loop mode + speed + time ──
+                Expanded(
+                  child: Row(
+                    children: [
+                      Builder(
+                        builder: (btnCtx) => _BottomIconBtn(
+                          Icons.queue_music_rounded,
+                          context.l10n.playQueue,
+                          () => showPlayQueueSheet(
+                            btnCtx,
+                            bottomClearance: 128,
+                          ),
+                        ),
                       ),
-                    ] : [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.2),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      )
+                      _BottomIconBtn(
+                        playModeIcon(mixer.playMode),
+                        playModeLabel(context, mixer.playMode),
+                        () {
+                          final next = notifier.cyclePlayMode();
+                          ref.read(appToastProvider.notifier).state = (
+                            title: playModeLabel(context, next),
+                            subtitle: '',
+                            isSuccess: true,
+                          );
+                        },
+                        color: mixer.playMode == PlayMode.repeatAll
+                            ? null
+                            : theme.colorScheme.primary,
+                      ),
+                      Builder(
+                        builder: (btnCtx) => Tooltip(
+                          message: context.l10n.playbackSpeed,
+                          child: SizedBox(
+                            height: 48,
+                            child: InkWell(
+                              onTap: () => showPlaybackSpeedSelector(
+                                btnCtx,
+                                bottomClearance: 128,
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    formatSpeedLabel(mixer.playbackSpeed),
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: isSpeedActive
+                                              ? theme.colorScheme.primary
+                                              : theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                          fontFamily: 'monospace',
+                                          fontSize: 13,
+                                          height: 1.0,
+                                          fontWeight: isSpeedActive
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Time display
+                      Flexible(
+                        child: SizedBox(
+                          height: 48,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: 1.0,
+                            child: Text(
+                              mixer.hasContent
+                                  ? '${_fmt(Duration(milliseconds: sliderVal.round()))} / ${_fmt(mixer.duration)}'
+                                  : '--:-- / --:--',
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant
+                                    .withValues(alpha: 0.8),
+                                fontFamily: 'monospace',
+                                fontSize: 13,
+                                height: 1.0,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
-                  child: Material(
-                    color: mixer.isPlaying ? theme.colorScheme.primary : theme.colorScheme.surfaceContainerHighest,
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      onTap: mixer.hasContent
-                          ? () {
-                              if (mixer.isPlaying) {
-                                notifier.pause();
-                              } else {
-                                notifier.play();
-                              }
-                            }
+                ),
+
+                // ── Center section: transport ──
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Previous
+                    IconButton(
+                      icon: const Icon(Icons.skip_previous_rounded),
+                      iconSize: 32,
+                      color: theme.colorScheme.onSurface,
+                      tooltip: context.l10n.prevTrack,
+                      onPressed: canControl
+                          ? () => notifier.skipToPrevious()
                           : null,
-                      customBorder: const CircleBorder(),
-                      child: Center(
-                        child: Icon(
-                          mixer.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                          size: 36,
-                          color: mixer.isPlaying ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
+                    ),
+                    // Play / Pause
+                    Container(
+                      width: 64,
+                      height: 64,
+                      margin: const EdgeInsets.symmetric(horizontal: 24),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: mixer.isPlaying
+                            ? [
+                                BoxShadow(
+                                  color: theme.colorScheme.primary.withValues(
+                                    alpha: 0.4,
+                                  ),
+                                  blurRadius: 20,
+                                  spreadRadius: 2,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ]
+                            : [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.2),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                      ),
+                      child: Material(
+                        color: mixer.isPlaying
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.surfaceContainerHighest,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          onTap: canControl
+                              ? () => notifier.togglePlayPause()
+                              : null,
+                          customBorder: const CircleBorder(),
+                          child: Center(
+                            child: Icon(
+                              mixer.isPlaying
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              size: 36,
+                              color: mixer.isPlaying
+                                  ? theme.colorScheme.onPrimary
+                                  : theme.colorScheme.onSurface,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                // Next
-                IconButton(
-                  icon: const Icon(Icons.skip_next_rounded),
-                  iconSize: 32,
-                  color: theme.colorScheme.onSurface,
-                  tooltip: context.l10n.nextTrack,
-                  onPressed: mixer.hasContent ? () => _nextTrack(ref) : null,
+                    // Next
+                    IconButton(
+                      icon: const Icon(Icons.skip_next_rounded),
+                      iconSize: 32,
+                      color: theme.colorScheme.onSurface,
+                      tooltip: context.l10n.nextTrack,
+                      onPressed: canControl
+                          ? () => notifier.skipToNext()
+                          : null,
+                    ),
+                  ],
                 ),
 
-                const Spacer(),
-
-                // ── Right section: volume + extras ──
-                Icon(Icons.volume_up_rounded, size: 20, color: theme.colorScheme.onSurfaceVariant),
-                SizedBox(
-                  width: 120,
-                  child: SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      trackHeight: 3,
-                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                      overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-                      activeTrackColor: theme.colorScheme.onSurfaceVariant,
-                      inactiveTrackColor: theme.colorScheme.onSurface.withValues(alpha: 0.1),
-                      thumbColor: theme.colorScheme.onSurface,
-                    ),
-                    child: Slider(
-                      value: _getMasterVolume(mixer),
-                      onChanged: (v) => _setMasterVolume(notifier, mixer, v),
-                    ),
+                // ── Right section: volume + mute toggle ──
+                Expanded(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Tooltip(
+                        message: mixer.isMasterMuted
+                            ? context.l10n.unmute
+                            : context.l10n.mute,
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: GestureDetector(
+                            onTap: notifier.toggleMasterMute,
+                            behavior: HitTestBehavior.opaque,
+                            child: Icon(
+                              volumeIconFor(
+                                mixer.masterVolume,
+                                isMuted: mixer.isMasterMuted,
+                              ),
+                              size: 20,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 120,
+                        child: SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            trackHeight: 3,
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 6,
+                            ),
+                            overlayShape: const RoundSliderOverlayShape(
+                              overlayRadius: 14,
+                            ),
+                            activeTrackColor:
+                                theme.colorScheme.onSurfaceVariant,
+                            inactiveTrackColor: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.1),
+                            thumbColor: theme.colorScheme.onSurface,
+                          ),
+                          child: Slider(
+                            value: mixer.effectiveMasterVolume,
+                            onChanged: notifier.setMasterVolume,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -977,69 +1194,14 @@ class _BottomBar extends ConsumerWidget {
       ),
     );
   }
-
-  double _getMasterVolume(MixerState mixer) {
-    if (!mixer.hasContent) return 1.0;
-    // Return the max volume among unmuted tracks
-    double maxVol = 0;
-    for (final t in mixer.tracks.values) {
-      if (!t.isMuted && t.volume > maxVol) maxVol = t.volume;
-    }
-    return maxVol > 0 ? maxVol : 1.0;
-  }
-
-  void _setMasterVolume(MixerNotifier notifier, MixerState mixer, double vol) {
-    for (final entry in mixer.tracks.entries) {
-      notifier.setVolume(entry.key, vol);
-    }
-  }
-
-  void _prevTrack(WidgetRef ref) {
-    // For now: seek to beginning
-    ref.read(mixerProvider.notifier).seek(Duration.zero);
-  }
-
-  void _nextTrack(WidgetRef ref) {
-    // TODO: switch to next work in list
-  }
-
-  void _showWorksList(BuildContext context, WidgetRef ref) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (_) => SizedBox(
-        height: MediaQuery.of(context).size.height * 0.6,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Row(
-                children: [
-                  Text(context.l10n.myWorks, style: Theme.of(context).textTheme.titleMedium),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-            ),
-            const Expanded(child: WorksListPanel()),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _BottomIconBtn extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback onPressed;
-  const _BottomIconBtn(this.icon, this.tooltip, this.onPressed);
+  final Color? color;
+  const _BottomIconBtn(this.icon, this.tooltip, this.onPressed, {this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -1047,7 +1209,7 @@ class _BottomIconBtn extends StatelessWidget {
       icon: Icon(icon, size: 24),
       tooltip: tooltip,
       onPressed: onPressed,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
       padding: const EdgeInsets.all(12),
     );
   }

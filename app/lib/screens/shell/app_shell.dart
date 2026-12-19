@@ -1,24 +1,30 @@
 // ═══════════════════════════════════════
 // App Shell
 //
-// /player → full-screen immersive, no shell chrome
-// other   → left sidebar + content + bottom mini-player bar
+// /player → full-screen immersive, no shell chrome (retains global toast, shortcuts & media keys)
+// other   → left sidebar + content + bottom interactive mini-player bar
 
 import 'dart:async';
 import 'dart:math';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../config/l10n.dart';
 import '../../models/enhance_task_notifier.dart';
 import '../../models/enhance_task_state.dart';
 import '../../models/engine_install_notifier.dart';
 import '../../models/mixer_notifier.dart';
 import '../../models/mixer_state.dart';
+import '../../models/works_notifier.dart';
 import '../../services/engine_process.dart';
+import '../../services/macos_media_center.dart';
 import '../../services/providers.dart';
 import '../../widgets/enhance_task_panel.dart';
 import '../../widgets/engine_setup_overlay.dart';
+import '../../widgets/works_list_panel.dart';
 
 class AppShell extends ConsumerStatefulWidget {
   final Widget child;
@@ -30,6 +36,7 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   bool _panelOpen = false;
+  final MacosMediaCenter _mediaCenter = MacosMediaCenter();
 
   // Toast notification state
   final Set<String> _notifiedIds = {};
@@ -41,15 +48,144 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
-    // 引擎是内部实现细节：随 App 静默拉起，用户无感知、无可配置项。
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _autoStartEngine(),
-    );
+    HardwareKeyboard.instance.addHandler(_handleGlobalKeyEvent);
+    // 引擎随 App 静默拉起，同时预加载作品队列与 macOS 系统媒体中心桥接。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _autoStartEngine();
+      _bootstrapPlayerAndMediaCenter();
+    });
   }
 
   Future<void> _autoStartEngine() async {
     if (!mounted) return;
     await ref.read(engineProcessProvider).start();
+  }
+
+  Future<void> _bootstrapPlayerAndMediaCenter() async {
+    if (!mounted) return;
+    final notifier = ref.read(mixerProvider.notifier);
+    _mediaCenter.attach(notifier);
+    await ref.read(worksProvider.notifier).loadWorks();
+    if (!mounted) return;
+    _mediaCenter.syncState(
+      ref.read(mixerProvider),
+      fallbackArtist: context.l10n.aiSinging,
+    );
+  }
+
+  bool _isEditableTextFocused() {
+    final primaryFocus = FocusManager.instance.primaryFocus;
+    final focusContext = primaryFocus?.context;
+    if (focusContext == null) return false;
+    if (focusContext.widget is EditableText) return true;
+    if (focusContext.findAncestorWidgetOfExactType<EditableText>() != null) {
+      return true;
+    }
+    if (focusContext.findAncestorStateOfType<EditableTextState>() != null) {
+      return true;
+    }
+    return false;
+  }
+
+  bool _handleGlobalKeyEvent(KeyEvent event) {
+    if (!mounted) return false;
+    if (_isEditableTextFocused()) return false;
+
+    final isDown = event is KeyDownEvent;
+    final isRepeat = event is KeyRepeatEvent;
+    if (!isDown && !isRepeat) return false;
+
+    final kb = HardwareKeyboard.instance;
+    final hasCmdOrCtrl = kb.isMetaPressed || kb.isControlPressed;
+    final hasAlt = kb.isAltPressed;
+    final hasShift = kb.isShiftPressed;
+
+    final mixer = ref.read(mixerProvider);
+    final notifier = ref.read(mixerProvider.notifier);
+    final key = event.logicalKey;
+
+    // Space → Play / Pause
+    if (key == LogicalKeyboardKey.space &&
+        isDown &&
+        !hasCmdOrCtrl &&
+        !hasAlt &&
+        !hasShift) {
+      if (mixer.hasContent || mixer.queue.isNotEmpty) {
+        unawaited(notifier.togglePlayPause());
+        return true;
+      }
+      return false;
+    }
+
+    // M → Mute / Unmute
+    if (key == LogicalKeyboardKey.keyM &&
+        isDown &&
+        !hasCmdOrCtrl &&
+        !hasAlt &&
+        !hasShift) {
+      notifier.toggleMasterMute();
+      return true;
+    }
+
+    // Cmd/Ctrl + Left/Right → Previous / Next Track
+    if (key == LogicalKeyboardKey.arrowLeft &&
+        isDown &&
+        hasCmdOrCtrl &&
+        !hasAlt &&
+        !hasShift) {
+      if (mixer.hasContent || mixer.queue.isNotEmpty) {
+        unawaited(notifier.skipToPrevious());
+        return true;
+      }
+      return false;
+    }
+    if (key == LogicalKeyboardKey.arrowRight &&
+        isDown &&
+        hasCmdOrCtrl &&
+        !hasAlt &&
+        !hasShift) {
+      if (mixer.hasContent || mixer.queue.isNotEmpty) {
+        unawaited(notifier.skipToNext());
+        return true;
+      }
+      return false;
+    }
+
+    // Left / Right → Seek -5s / +5s
+    if (key == LogicalKeyboardKey.arrowLeft &&
+        !hasCmdOrCtrl &&
+        !hasAlt &&
+        !hasShift) {
+      if (mixer.hasContent) {
+        unawaited(notifier.seekRelative(const Duration(seconds: -5)));
+        return true;
+      }
+      return false;
+    }
+    if (key == LogicalKeyboardKey.arrowRight &&
+        !hasCmdOrCtrl &&
+        !hasAlt &&
+        !hasShift) {
+      if (mixer.hasContent) {
+        unawaited(notifier.seekRelative(const Duration(seconds: 5)));
+        return true;
+      }
+      return false;
+    }
+
+    // Up / Down (or Cmd/Ctrl + Up / Down) → Master Volume +/- 5%
+    if (key == LogicalKeyboardKey.arrowUp && !hasAlt && !hasShift) {
+      final base = mixer.isMasterMuted ? 0.0 : mixer.masterVolume;
+      notifier.setMasterVolume((base + 0.05).clamp(0.0, 1.0));
+      return true;
+    }
+    if (key == LogicalKeyboardKey.arrowDown && !hasAlt && !hasShift) {
+      final base = mixer.isMasterMuted ? 0.0 : mixer.masterVolume;
+      notifier.setMasterVolume((base - 0.05).clamp(0.0, 1.0));
+      return true;
+    }
+
+    return false;
   }
 
   void _togglePanel() => setState(() => _panelOpen = !_panelOpen);
@@ -71,6 +207,8 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleGlobalKeyEvent);
+    _mediaCenter.detach();
     _toastTimer?.cancel();
     super.dispose();
   }
@@ -79,6 +217,16 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.path;
     final isPlayer = location == '/player';
+
+    // Sync macOS Control Center / Now Playing card whenever playback state changes
+    ref.listen<MixerState>(mixerProvider, (_, next) {
+      _mediaCenter.syncState(
+        next,
+        fallbackArtist: next.abSource == PlaybackSource.ai
+            ? context.l10n.aiSinging
+            : context.l10n.originalSinging,
+      );
+    });
 
     // Listen for task queue changes: auto-open panel on new task, show toast on completion
     ref.listen<EnhanceTaskQueueState>(enhanceTaskQueueProvider, (prev, next) {
@@ -134,7 +282,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       }
     });
 
-    // Generic app-level toasts (e.g. "已添加")
+    // Generic app-level toasts (e.g. "已添加", 循环模式切换)
     ref.listen<AppToast?>(appToastProvider, (_, toast) {
       if (toast == null) return;
       _showToast(
@@ -183,7 +331,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (next.failureReason == EngineFailureReason.notInstalled) {
-          // 首次缺运行时/模型：自动启动在线断点续传下载并展示进度引导卡片。
           if (!_installPrompted) {
             _installPrompted = true;
             ref.read(engineInstallProvider.notifier).installOnline();
@@ -233,7 +380,40 @@ class _AppShellState extends ConsumerState<AppShell> {
       }
     });
 
-    if (isPlayer) return widget.child;
+    if (isPlayer) {
+      return Stack(
+        children: [
+          widget.child,
+          if (_toast != null)
+            Positioned(
+              right: 24,
+              bottom: 112,
+              child: IgnorePointer(
+                ignoring: !_toastVisible,
+                child: AnimatedSlide(
+                  offset: _toastVisible ? Offset.zero : const Offset(0, 0.3),
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOut,
+                  child: AnimatedOpacity(
+                    opacity: _toastVisible ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 250),
+                    child: _ToastBanner(
+                      title: _toast!.title,
+                      subtitle: _toast!.subtitle,
+                      isSuccess: _toast!.isSuccess,
+                      onDismiss: () {
+                        _toastTimer?.cancel();
+                        setState(() => _toastVisible = false);
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          const EngineSetupOverlay(),
+        ],
+      );
+    }
 
     final mixer = ref.watch(mixerProvider);
     final notifier = ref.read(mixerProvider.notifier);
@@ -535,22 +715,34 @@ class _SidebarItem extends StatelessWidget {
 // Click song area → go to full player
 // ═══════════════════════════════════════
 
-class _MiniPlayerBar extends StatelessWidget {
+class _MiniPlayerBar extends ConsumerWidget {
   final MixerState mixer;
   final MixerNotifier notifier;
   const _MiniPlayerBar({required this.mixer, required this.notifier});
 
   static String _fmt(Duration d) {
-    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final totalSeconds = d.inSeconds.clamp(0, 359999);
+    final m = (totalSeconds ~/ 60).toString().padLeft(2, '0');
+    final s = (totalSeconds % 60).toString().padLeft(2, '0');
     return '$m:$s';
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final posMs = mixer.position.inMilliseconds.toDouble();
-    final durMs = mixer.duration.inMilliseconds.toDouble();
+    final canControl = mixer.hasContent || mixer.queue.isNotEmpty;
+    final isSpeedActive = (mixer.playbackSpeed - 1.0).abs() >= 0.01;
+    final displayTitle = mixer.cleanTitle.isNotEmpty
+        ? mixer.cleanTitle
+        : mixer.title?.trim().isNotEmpty == true
+        ? mixer.title!
+        : mixer.tracks.isNotEmpty
+        ? trackLabel(
+            context,
+            mixer.tracks.values.first.trackId,
+            label: mixer.tracks.values.first.label,
+          )
+        : '';
 
     return Container(
       decoration: BoxDecoration(
@@ -562,19 +754,8 @@ class _MiniPlayerBar extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Thin progress bar
-          SizedBox(
-            height: 3,
-            child: LinearProgressIndicator(
-              value: mixer.hasContent && durMs > 0
-                  ? (posMs / durMs).clamp(0.0, 1.0)
-                  : 0,
-              backgroundColor: theme.colorScheme.outline.withValues(
-                alpha: 0.15,
-              ),
-              valueColor: AlwaysStoppedAnimation(theme.colorScheme.primary),
-            ),
-          ),
+          // Thin 3px progress bar (original visual, interactive click/drag seek)
+          _MiniScrubProgressBar(mixer: mixer, notifier: notifier),
           // Controls row
           SizedBox(
             height: 56,
@@ -585,7 +766,10 @@ class _MiniPlayerBar extends StatelessWidget {
                   // Mini rotating disc → click to open player
                   GestureDetector(
                     onTap: () => context.go('/player'),
-                    child: _MiniDisc(isPlaying: mixer.isPlaying),
+                    child: _MiniDisc(
+                      isPlaying: mixer.isPlaying,
+                      playbackSpeed: mixer.playbackSpeed,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   // Song info → click to open player
@@ -599,13 +783,7 @@ class _MiniPlayerBar extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  mixer.title?.trim().isNotEmpty == true
-                                      ? mixer.title!
-                                      : trackLabel(
-                                          context,
-                                          mixer.tracks.values.first.trackId,
-                                          label: mixer.tracks.values.first.label,
-                                        ),
+                                  displayTitle,
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.colorScheme.onSurface,
                                     fontWeight: FontWeight.w500,
@@ -620,6 +798,8 @@ class _MiniPlayerBar extends StatelessWidget {
                                         .withValues(alpha: 0.6),
                                     fontSize: 10,
                                   ),
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
                                 ),
                               ],
                             ),
@@ -629,8 +809,9 @@ class _MiniPlayerBar extends StatelessWidget {
                   // Transport
                   IconButton(
                     icon: const Icon(Icons.skip_previous_rounded, size: 22),
-                    onPressed: mixer.hasContent
-                        ? () => notifier.seek(Duration.zero)
+                    tooltip: context.l10n.prevTrack,
+                    onPressed: canControl
+                        ? () => notifier.skipToPrevious()
                         : null,
                     color: theme.colorScheme.onSurface,
                     visualDensity: VisualDensity.compact,
@@ -638,16 +819,85 @@ class _MiniPlayerBar extends StatelessWidget {
                   _MiniPlayButton(mixer: mixer, notifier: notifier),
                   IconButton(
                     icon: const Icon(Icons.skip_next_rounded, size: 22),
-                    onPressed: mixer.hasContent ? () {} : null,
+                    tooltip: context.l10n.nextTrack,
+                    onPressed: canControl ? () => notifier.skipToNext() : null,
                     color: theme.colorScheme.onSurface,
                     visualDensity: VisualDensity.compact,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 4),
+                  // Play mode
+                  IconButton(
+                    icon: Icon(playModeIcon(mixer.playMode), size: 18),
+                    tooltip: playModeLabel(context, mixer.playMode),
+                    color: mixer.playMode == PlayMode.repeatAll
+                        ? theme.colorScheme.onSurfaceVariant
+                        : theme.colorScheme.primary,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      final next = notifier.cyclePlayMode();
+                      ref.read(appToastProvider.notifier).state = (
+                        title: playModeLabel(context, next),
+                        subtitle: '',
+                        isSuccess: true,
+                      );
+                    },
+                  ),
+                  // Speed
+                  Builder(
+                    builder: (btnCtx) => Tooltip(
+                      message: context.l10n.playbackSpeed,
+                      child: SizedBox(
+                        height: 36,
+                        child: InkWell(
+                          onTap: () => showPlaybackSpeedSelector(
+                            btnCtx,
+                            bottomClearance: 68,
+                          ),
+                          borderRadius: BorderRadius.circular(6),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Center(
+                              child: Text(
+                                formatSpeedLabel(mixer.playbackSpeed),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontSize: 11,
+                                  fontFamily: 'monospace',
+                                  height: 1.0,
+                                  fontWeight: isSpeedActive
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isSpeedActive
+                                      ? theme.colorScheme.primary
+                                      : theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
                   // Volume
-                  Icon(
-                    Icons.volume_up_rounded,
-                    size: 16,
-                    color: theme.colorScheme.onSurfaceVariant,
+                  Tooltip(
+                    message: mixer.isMasterMuted
+                        ? context.l10n.unmute
+                        : context.l10n.mute,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: notifier.toggleMasterMute,
+                        behavior: HitTestBehavior.opaque,
+                        child: Icon(
+                          volumeIconFor(
+                            mixer.masterVolume,
+                            isMuted: mixer.isMasterMuted,
+                          ),
+                          size: 16,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   ),
                   SizedBox(
                     width: 80,
@@ -666,8 +916,21 @@ class _MiniPlayerBar extends StatelessWidget {
                         thumbColor: theme.colorScheme.onSurfaceVariant,
                       ),
                       child: Slider(
-                        value: _getMasterVolume(),
-                        onChanged: (v) => _setMasterVolume(v),
+                        value: mixer.effectiveMasterVolume,
+                        onChanged: notifier.setMasterVolume,
+                      ),
+                    ),
+                  ),
+                  // Play queue
+                  Builder(
+                    builder: (btnCtx) => IconButton(
+                      icon: const Icon(Icons.queue_music_rounded, size: 18),
+                      tooltip: context.l10n.playQueue,
+                      color: theme.colorScheme.onSurfaceVariant,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => showPlayQueueSheet(
+                        btnCtx,
+                        bottomClearance: 68,
                       ),
                     ),
                   ),
@@ -679,20 +942,99 @@ class _MiniPlayerBar extends StatelessWidget {
       ),
     );
   }
+}
 
-  double _getMasterVolume() {
-    if (!mixer.hasContent) return 1.0;
-    double maxVol = 0;
-    for (final t in mixer.tracks.values) {
-      if (!t.isMuted && t.volume > maxVol) maxVol = t.volume;
-    }
-    return maxVol > 0 ? maxVol : 1.0;
+class _MiniScrubProgressBar extends StatefulWidget {
+  final MixerState mixer;
+  final MixerNotifier notifier;
+
+  const _MiniScrubProgressBar({
+    required this.mixer,
+    required this.notifier,
+  });
+
+  @override
+  State<_MiniScrubProgressBar> createState() => _MiniScrubProgressBarState();
+}
+
+class _MiniScrubProgressBarState extends State<_MiniScrubProgressBar> {
+  double? _dragFraction;
+
+  void _commitSeek(double fraction) {
+    final durMs = widget.mixer.duration.inMilliseconds;
+    if (!widget.mixer.hasContent || durMs <= 0) return;
+    final targetMs = (durMs * fraction.clamp(0.0, 1.0)).round();
+    widget.notifier.seek(Duration(milliseconds: targetMs));
   }
 
-  void _setMasterVolume(double vol) {
-    for (final entry in mixer.tracks.entries) {
-      notifier.setVolume(entry.key, vol);
-    }
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final durMs = widget.mixer.duration.inMilliseconds.toDouble();
+    final posMs = widget.mixer.position.inMilliseconds.toDouble();
+    final canScrub = widget.mixer.hasContent && durMs > 0;
+    final liveProgress = canScrub ? (posMs / durMs).clamp(0.0, 1.0) : 0.0;
+    final value = (_dragFraction ?? liveProgress).clamp(0.0, 1.0);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return MouseRegion(
+          cursor: canScrub
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.basic,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: canScrub
+                ? (d) {
+                    if (width <= 0) return;
+                    _commitSeek((d.localPosition.dx / width).clamp(0.0, 1.0));
+                  }
+                : null,
+            onHorizontalDragStart: canScrub
+                ? (d) {
+                    if (width <= 0) return;
+                    setState(() {
+                      _dragFraction = (d.localPosition.dx / width).clamp(
+                        0.0,
+                        1.0,
+                      );
+                    });
+                  }
+                : null,
+            onHorizontalDragUpdate: canScrub
+                ? (d) {
+                    if (width <= 0) return;
+                    setState(() {
+                      _dragFraction = (d.localPosition.dx / width).clamp(
+                        0.0,
+                        1.0,
+                      );
+                    });
+                  }
+                : null,
+            onHorizontalDragEnd: canScrub
+                ? (_) {
+                    final f = _dragFraction;
+                    setState(() => _dragFraction = null);
+                    if (f != null) _commitSeek(f);
+                  }
+                : null,
+            onHorizontalDragCancel: () => setState(() => _dragFraction = null),
+            child: SizedBox(
+              height: 3,
+              child: LinearProgressIndicator(
+                value: value,
+                backgroundColor: theme.colorScheme.outline.withValues(
+                  alpha: 0.15,
+                ),
+                valueColor: AlwaysStoppedAnimation(theme.colorScheme.primary),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -704,6 +1046,7 @@ class _MiniPlayButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final canToggle = mixer.hasContent || mixer.queue.isNotEmpty;
     return SizedBox(
       width: 34,
       height: 34,
@@ -711,15 +1054,7 @@ class _MiniPlayButton extends StatelessWidget {
         color: theme.colorScheme.primary,
         shape: const CircleBorder(),
         child: InkWell(
-          onTap: mixer.hasContent
-              ? () {
-                  if (mixer.isPlaying) {
-                    notifier.pause();
-                  } else {
-                    notifier.play();
-                  }
-                }
-              : null,
+          onTap: canToggle ? () => notifier.togglePlayPause() : null,
           customBorder: const CircleBorder(),
           child: Center(
             child: Icon(
@@ -737,7 +1072,8 @@ class _MiniPlayButton extends StatelessWidget {
 // Small rotating disc for the mini player bar
 class _MiniDisc extends StatefulWidget {
   final bool isPlaying;
-  const _MiniDisc({required this.isPlaying});
+  final double playbackSpeed;
+  const _MiniDisc({required this.isPlaying, required this.playbackSpeed});
 
   @override
   State<_MiniDisc> createState() => _MiniDiscState();
@@ -747,11 +1083,14 @@ class _MiniDiscState extends State<_MiniDisc>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
 
+  Duration _durationFor(double speed) =>
+      Duration(milliseconds: (8000 / speed.clamp(0.5, 2.0)).round());
+
   @override
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-      duration: const Duration(seconds: 8),
+      duration: _durationFor(widget.playbackSpeed),
       vsync: this,
     );
     if (widget.isPlaying) _ctrl.repeat();
@@ -760,6 +1099,10 @@ class _MiniDiscState extends State<_MiniDisc>
   @override
   void didUpdateWidget(_MiniDisc old) {
     super.didUpdateWidget(old);
+    if ((widget.playbackSpeed - old.playbackSpeed).abs() > 0.01) {
+      _ctrl.duration = _durationFor(widget.playbackSpeed);
+      if (widget.isPlaying) _ctrl.repeat();
+    }
     if (widget.isPlaying && !old.isPlaying) _ctrl.repeat();
     if (!widget.isPlaying && old.isPlaying) _ctrl.stop();
   }

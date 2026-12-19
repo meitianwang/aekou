@@ -642,6 +642,7 @@ final convertProvider =
           originalStems: const {},
           aiVocalsPath: playPath,
           title: completed.melodyName ?? completed.originalTrackName,
+          subtitle: completed.originalTrackName,
         );
       }
     },

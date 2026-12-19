@@ -833,4 +833,75 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get conversionDone => 'Conversion complete';
+
+  @override
+  String get playQueue => 'Play Queue';
+
+  @override
+  String playQueueCount(int count) {
+    return 'Play Queue ($count)';
+  }
+
+  @override
+  String get playNext => 'Play Next';
+
+  @override
+  String get addedToPlayNext => 'Queued to play next';
+
+  @override
+  String get removeFromQueue => 'Remove from queue';
+
+  @override
+  String get clearQueue => 'Clear Queue';
+
+  @override
+  String get emptyQueue => 'Play queue is empty';
+
+  @override
+  String get emptyQueueLoadWorks => 'Load All Works';
+
+  @override
+  String get modeRepeatAll => 'Repeat All';
+
+  @override
+  String get modeRepeatOne => 'Repeat One';
+
+  @override
+  String get modeShuffle => 'Shuffle';
+
+  @override
+  String get modeSequential => 'Play in Order';
+
+  @override
+  String get mute => 'Mute';
+
+  @override
+  String get unmute => 'Unmute';
+
+  @override
+  String get playbackSpeed => 'Speed';
+
+  @override
+  String get playbackSpeedTitle => 'Playback Speed & Vibe';
+
+  @override
+  String get speedSlowVibe => 'Slow Vibe';
+
+  @override
+  String get speedSlightlySlow => 'Relaxed';
+
+  @override
+  String get speedNormal => 'Normal';
+
+  @override
+  String get speedUpbeat => 'Upbeat';
+
+  @override
+  String get speedFast => 'Fast';
+
+  @override
+  String get speedReset => 'Reset 1.0x';
+
+  @override
+  String get nowPlaying => 'Now Playing';
 }

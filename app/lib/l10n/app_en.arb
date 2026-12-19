@@ -285,5 +285,35 @@
   "taskKindExtract": "Audio Extraction",
   "taskKindEngine": "Engine Download",
   "taskFailedGeneral": "Failed",
-  "conversionDone": "Conversion complete"
+  "conversionDone": "Conversion complete",
+  "playQueue": "Play Queue",
+  "playQueueCount": "Play Queue ({count})",
+  "@playQueueCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "playNext": "Play Next",
+  "addedToPlayNext": "Queued to play next",
+  "removeFromQueue": "Remove from queue",
+  "clearQueue": "Clear Queue",
+  "emptyQueue": "Play queue is empty",
+  "emptyQueueLoadWorks": "Load All Works",
+  "modeRepeatAll": "Repeat All",
+  "modeRepeatOne": "Repeat One",
+  "modeShuffle": "Shuffle",
+  "modeSequential": "Play in Order",
+  "mute": "Mute",
+  "unmute": "Unmute",
+  "playbackSpeed": "Speed",
+  "playbackSpeedTitle": "Playback Speed & Vibe",
+  "speedSlowVibe": "Slow Vibe",
+  "speedSlightlySlow": "Relaxed",
+  "speedNormal": "Normal",
+  "speedUpbeat": "Upbeat",
+  "speedFast": "Fast",
+  "speedReset": "Reset 1.0x",
+  "nowPlaying": "Now Playing"
 }
