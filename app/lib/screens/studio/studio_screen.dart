@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../config/l10n.dart';
 import '../../models/convert_state.dart';
 import '../../models/convert_notifier.dart';
-import '../../models/mixer_notifier.dart';
 import '../history/history_screen.dart';
 import 'input_section.dart';
 
@@ -29,18 +28,9 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
     final isBusy = state.status == ConvertStatus.converting ||
         state.status == ConvertStatus.separating;
 
-    // When conversion done, load mixer and go back
+    // Navigate to player when conversion finishes while Studio is visible
     ref.listen(convertProvider, (prev, next) {
       if (prev?.status != ConvertStatus.done && next.status == ConvertStatus.done) {
-        final playPath = next.mergedFilePath ?? next.resultFilePath;
-        if (playPath != null) {
-          ref.read(mixerProvider.notifier).loadTracks(
-            originalStems: const {},
-            aiVocalsPath: playPath,
-            title: next.melodyName ?? next.originalTrackName,
-          );
-        }
-        // Navigate to player when done
         if (context.mounted) {
           context.go('/player');
         }

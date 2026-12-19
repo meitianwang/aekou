@@ -9,7 +9,7 @@ import 'model_installer.dart';
 class AudioMixer {
   static String buildFilterComplex({double speed = 1.0}) {
     const amix =
-        'amix=inputs=2:duration=longest:dropout_transition=0:normalize=0';
+        'amix=inputs=2:duration=first:dropout_transition=0:normalize=0';
     if (speed <= 0 || !speed.isFinite || (speed - 1.0).abs() < 1e-4) {
       return amix;
     }
@@ -58,6 +58,8 @@ class AudioMixer {
       instrumentalPath,
       '-filter_complex',
       buildFilterComplex(speed: speed),
+      '-ac',
+      '2',
       '-ar',
       '44100',
       outputPath,

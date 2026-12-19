@@ -176,12 +176,17 @@ class _ABToggleChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isAI = mixer.abSource == PlaybackSource.ai;
+    final canToggle = mixer.tracks.containsKey(TrackIds.originalVocals);
 
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
-        onTap: () => notifier.setABSource(isAI ? PlaybackSource.original : PlaybackSource.ai),
+        onTap: canToggle
+            ? () => notifier.setABSource(
+                  isAI ? PlaybackSource.original : PlaybackSource.ai,
+                )
+            : null,
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),

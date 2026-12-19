@@ -8,6 +8,7 @@ import 'convert_state.dart';
 import 'engine_install_notifier.dart';
 import 'enhance_task_notifier.dart';
 import 'enhance_task_state.dart';
+import 'mixer_notifier.dart';
 import 'works_notifier.dart';
 import '../config/l10n.dart';
 import '../services/audio_mixer.dart';
@@ -44,6 +45,7 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
   final AppLocalizations Function() _l10n;
   final VoidCallback? _onEngineUnavailable;
   final VoidCallback? _onConversionCompleted;
+  final void Function(ConvertState)? _onResultReady;
   final EnhanceTaskNotifier? _taskQueue;
   final Directory? _outputsDir;
   String? _activeTaskId;
@@ -57,10 +59,12 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
     this._l10n, {
     VoidCallback? onEngineUnavailable,
     VoidCallback? onConversionCompleted,
+    void Function(ConvertState)? onResultReady,
     EnhanceTaskNotifier? taskQueue,
     Directory? outputsDirectory,
   })  : _onEngineUnavailable = onEngineUnavailable,
         _onConversionCompleted = onConversionCompleted,
+        _onResultReady = onResultReady,
         _taskQueue = taskQueue,
         _outputsDir = outputsDirectory,
         super(const ConvertState());
@@ -82,7 +86,16 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
   }
 
   void setOriginalTrack(String path, String name) {
-    state = state.copyWith(originalTrackPath: path, originalTrackName: name);
+    if (state.originalTrackPath != path) {
+      _sourceSepCache = null;
+    }
+    state = state.copyWith(
+      originalTrackPath: path,
+      originalTrackName: name,
+      clearSourceVocals: true,
+      clearResult: true,
+      clearMergedResult: true,
+    );
   }
 
   void clearOriginalTrack() {
@@ -91,11 +104,17 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
   }
 
   void setMelody(String path, String name, {String? instrumentalPath}) {
+    if (state.melodyPath != path) {
+      _targetSepCache = null;
+    }
     state = state.copyWith(
       melodyPath: path,
       melodyName: name,
       targetInstrumentalPath: instrumentalPath,
       clearTargetInstrumental: instrumentalPath == null,
+      clearTargetVocals: true,
+      clearResult: true,
+      clearMergedResult: true,
       mergeWithInstrumental:
           instrumentalPath == null ? false : null,
     );
@@ -120,7 +139,14 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
   }
 
   void updateSepSettings(SepSettings settings) {
-    state = state.copyWith(sepSettings: settings);
+    final disableMerge =
+        !settings.targetEnabled && state.targetInstrumentalPath == null;
+    state = state.copyWith(
+      sepSettings: settings,
+      clearSourceVocals: !settings.sourceEnabled,
+      clearTargetVocals: !settings.targetEnabled,
+      mergeWithInstrumental: disableMerge ? false : null,
+    );
   }
 
   Future<void> startConvert() async {
@@ -162,6 +188,7 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
       if (state.status == ConvertStatus.done) {
         if (taskId != null) _taskQueue?.completeExternalTask(taskId);
         _onConversionCompleted?.call();
+        _onResultReady?.call(state);
       } else if (state.status == ConvertStatus.error) {
         if (taskId != null) {
           _taskQueue?.failExternalTask(taskId, state.errorMessage);
@@ -216,12 +243,8 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
       );
       actualMelodyPath = result.$1;
       _targetSepCache = result.$2;
-      final targetInstrumental =
-          _findInstrumentalPath(result.$2.allStemPaths, null);
       state = state.copyWith(
         targetStemPaths: result.$2.allStemPaths,
-        targetInstrumentalPath: targetInstrumental,
-        clearTargetInstrumental: targetInstrumental == null,
       );
     }
 
@@ -328,10 +351,9 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
     }
 
     final instrumentalSource = state.targetInstrumentalPath ??
-        _findInstrumentalPath(
-      state.targetStemPaths,
-      state.sourceStemPaths,
-    );
+        (state.sepSettings.targetEnabled
+            ? _findTargetInstrumentalPath(state.targetStemPaths)
+            : null);
 
     String? mergedPath;
     if (state.mergeWithInstrumental && instrumentalSource != null) {
@@ -562,19 +584,15 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
     return _SeparationResult(vocalsPath, stemPaths);
   }
 
-  /// Find the instrumental file path from separation results.
-  /// Prefers target (melody) stems, falls back to source (timbre) stems.
-  String? _findInstrumentalPath(
-    Map<String, String>? targetStems,
-    Map<String, String>? sourceStems,
-  ) {
-    for (final stems in [targetStems, sourceStems]) {
-      if (stems == null) continue;
-      for (final entry in stems.entries) {
-        final key = entry.key.toLowerCase();
-        if (key.contains('instrumental') || key.contains('accompaniment')) {
-          return entry.value;
-        }
+  /// Find the target melody's instrumental file path from separation results.
+  /// Never fall back to source (timbre reference) stems — the reference track
+  /// is a different recording and would pad or corrupt the converted song.
+  String? _findTargetInstrumentalPath(Map<String, String>? targetStems) {
+    if (targetStems == null) return null;
+    for (final entry in targetStems.entries) {
+      final key = entry.key.toLowerCase();
+      if (key.contains('instrumental') || key.contains('accompaniment')) {
+        return entry.value;
       }
     }
     return null;
@@ -616,6 +634,16 @@ final convertProvider =
     taskQueue: ref.read(enhanceTaskQueueProvider.notifier),
     onConversionCompleted: () {
       ref.read(worksProvider.notifier).loadWorks();
+    },
+    onResultReady: (completed) {
+      final playPath = completed.mergedFilePath ?? completed.resultFilePath;
+      if (playPath != null) {
+        ref.read(mixerProvider.notifier).loadTracks(
+          originalStems: const {},
+          aiVocalsPath: playPath,
+          title: completed.melodyName ?? completed.originalTrackName,
+        );
+      }
     },
     onEngineUnavailable: () {
       final notifier = ref.read(engineInstallProvider.notifier);

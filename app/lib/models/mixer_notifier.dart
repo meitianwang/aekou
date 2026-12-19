@@ -12,11 +12,55 @@ class TrackIds {
 
 class MixerNotifier extends StateNotifier<MixerState> {
   final Map<String, AudioPlayer> _players = {};
+  final Map<String, Duration> _durations = {};
   StreamSubscription? _positionSub;
   StreamSubscription? _stateSub;
   String? _masterTrackId;
 
   MixerNotifier() : super(const MixerState());
+
+  /// Compute active playback duration and master track ID from [tracks] and [durations].
+  /// Only audible (unmuted / solo-passing) tracks determine playback duration,
+  /// so a muted longer stem never pads trailing silence at the end of playback.
+  static ({String? masterTrackId, Duration duration}) resolveActiveMaster(
+    Map<String, TrackState> tracks,
+    Map<String, Duration> durations,
+  ) {
+    if (tracks.isEmpty) {
+      return (masterTrackId: null, duration: Duration.zero);
+    }
+
+    final hasSolo = tracks.values.any((t) => t.isSolo);
+    bool isAudible(TrackState t) {
+      if (t.isMuted || t.volume <= 0) return false;
+      if (hasSolo && !t.isSolo) return false;
+      return true;
+    }
+
+    String? bestId;
+    Duration bestDuration = Duration.zero;
+    for (final entry in tracks.entries) {
+      if (!isAudible(entry.value)) continue;
+      final d = durations[entry.key] ?? Duration.zero;
+      if (bestId == null || d > bestDuration) {
+        bestId = entry.key;
+        bestDuration = d;
+      }
+    }
+
+    // Fallback when user manually muted all tracks.
+    if (bestId == null) {
+      for (final entry in tracks.entries) {
+        final d = durations[entry.key] ?? Duration.zero;
+        if (bestId == null || d > bestDuration) {
+          bestId = entry.key;
+          bestDuration = d;
+        }
+      }
+    }
+
+    return (masterTrackId: bestId, duration: bestDuration);
+  }
 
   /// Load tracks from conversion results.
   /// [originalStems]: e.g. {"Vocals": "/path.wav", "Instrumental": "/path.wav"}
@@ -46,6 +90,7 @@ class MixerNotifier extends StateNotifier<MixerState> {
       tracks[TrackIds.originalVocals] = TrackState(
         trackId: TrackIds.originalVocals,
         filePath: vocalsPath,
+        isMuted: true,
       );
     }
 
@@ -62,48 +107,29 @@ class MixerNotifier extends StateNotifier<MixerState> {
     );
 
     // Create players
-    Duration longestDuration = Duration.zero;
     for (final entry in tracks.entries) {
       final player = AudioPlayer();
       _players[entry.key] = player;
       final path = entry.value.filePath;
       if (path != null) {
         final d = await player.setFilePath(path);
-        if (d != null && d > longestDuration) {
-          longestDuration = d;
-          _masterTrackId = entry.key;
+        if (d != null) {
+          _durations[entry.key] = d;
         }
       }
     }
 
-    // Listen to master player for position
-    if (_masterTrackId != null) {
-      final master = _players[_masterTrackId]!;
-      _positionSub = master.positionStream.listen((pos) {
-        if (mounted) {
-          state = state.copyWith(position: pos);
-        }
-      });
-      _stateSub = master.playerStateStream.listen((ps) {
-        if (mounted) {
-          state = state.copyWith(isPlaying: ps.playing);
-          if (ps.processingState == ProcessingState.completed) {
-            _seekAll(Duration.zero);
-            _pauseAll();
-          }
-        }
-      });
-    }
+    final resolved = resolveActiveMaster(tracks, _durations);
+    _bindMaster(resolved.masterTrackId);
 
     state = MixerState(
       tracks: tracks,
-      duration: longestDuration,
+      duration: resolved.duration,
       abSource: PlaybackSource.ai,
       title: title,
     );
 
-    // Apply default A/B: mute original vocals, show AI vocals
-    _applyABSource(PlaybackSource.ai);
+    _applyVolumes(tracks);
   }
 
   /// Load a single audio file for preview playback (e.g. Explore page).
@@ -114,20 +140,10 @@ class MixerNotifier extends StateNotifier<MixerState> {
     final player = AudioPlayer();
     _players[trackId] = player;
     final d = await player.setFilePath(filePath);
-    _masterTrackId = trackId;
-
-    _positionSub = player.positionStream.listen((pos) {
-      if (mounted) state = state.copyWith(position: pos);
-    });
-    _stateSub = player.playerStateStream.listen((ps) {
-      if (mounted) {
-        state = state.copyWith(isPlaying: ps.playing);
-        if (ps.processingState == ProcessingState.completed) {
-          _seekAll(Duration.zero);
-          _pauseAll();
-        }
-      }
-    });
+    if (d != null) {
+      _durations[trackId] = d;
+    }
+    _bindMaster(trackId);
 
     state = MixerState(
       tracks: {
@@ -140,15 +156,61 @@ class MixerNotifier extends StateNotifier<MixerState> {
     await player.play();
   }
 
+  void _bindMaster(String? nextMasterId) {
+    if (_masterTrackId == nextMasterId &&
+        _positionSub != null &&
+        _stateSub != null) {
+      return;
+    }
+    _positionSub?.cancel();
+    _stateSub?.cancel();
+    _positionSub = null;
+    _stateSub = null;
+    _masterTrackId = nextMasterId;
+
+    if (nextMasterId == null) return;
+    final master = _players[nextMasterId];
+    if (master == null) return;
+
+    _positionSub = master.positionStream.listen((pos) {
+      if (mounted) {
+        state = state.copyWith(position: pos);
+      }
+    });
+    _stateSub = master.playerStateStream.listen((ps) {
+      if (mounted) {
+        state = state.copyWith(isPlaying: ps.playing);
+        if (ps.processingState == ProcessingState.completed) {
+          _seekAll(Duration.zero);
+          _pauseAll();
+        }
+      }
+    });
+  }
+
+  void _syncActiveMaster(Map<String, TrackState> updatedTracks, {PlaybackSource? abSource}) {
+    final resolved = resolveActiveMaster(updatedTracks, _durations);
+    _bindMaster(resolved.masterTrackId);
+    final clampedPosition =
+        (resolved.duration > Duration.zero && state.position > resolved.duration)
+            ? resolved.duration
+            : state.position;
+    state = state.copyWith(
+      tracks: updatedTracks,
+      duration: resolved.duration,
+      position: clampedPosition,
+      abSource: abSource,
+    );
+    _applyVolumes(updatedTracks);
+  }
+
   void setVolume(String trackId, double volume) {
     final track = state.tracks[trackId];
     if (track == null) return;
 
     final updated = Map<String, TrackState>.from(state.tracks);
     updated[trackId] = track.copyWith(volume: volume);
-    state = state.copyWith(tracks: updated);
-
-    _players[trackId]?.setVolume(_effectiveVolume(updated[trackId]!));
+    _syncActiveMaster(updated);
   }
 
   void toggleMute(String trackId) {
@@ -157,9 +219,7 @@ class MixerNotifier extends StateNotifier<MixerState> {
 
     final updated = Map<String, TrackState>.from(state.tracks);
     updated[trackId] = track.copyWith(isMuted: !track.isMuted);
-    state = state.copyWith(tracks: updated);
-
-    _applyVolumes(updated);
+    _syncActiveMaster(updated);
   }
 
   void toggleSolo(String trackId) {
@@ -168,13 +228,14 @@ class MixerNotifier extends StateNotifier<MixerState> {
 
     final updated = Map<String, TrackState>.from(state.tracks);
     updated[trackId] = track.copyWith(isSolo: !track.isSolo);
-    state = state.copyWith(tracks: updated);
-
-    _applyVolumes(updated);
+    _syncActiveMaster(updated);
   }
 
   void setABSource(PlaybackSource source) {
-    state = state.copyWith(abSource: source);
+    if (source == PlaybackSource.original &&
+        !state.tracks.containsKey(TrackIds.originalVocals)) {
+      return;
+    }
     _applyABSource(source);
   }
 
@@ -205,15 +266,14 @@ class MixerNotifier extends StateNotifier<MixerState> {
           .copyWith(isMuted: source == PlaybackSource.original);
     }
 
-    state = state.copyWith(tracks: updated);
-    _applyVolumes(updated);
+    _syncActiveMaster(updated, abSource: source);
   }
 
-  double _effectiveVolume(TrackState track) {
+  double _effectiveVolume(TrackState track, Map<String, TrackState> tracks) {
     if (track.isMuted) return 0.0;
 
     // If any track is soloed, only soloed tracks play
-    final hasSolo = state.tracks.values.any((t) => t.isSolo);
+    final hasSolo = tracks.values.any((t) => t.isSolo);
     if (hasSolo && !track.isSolo) return 0.0;
 
     return track.volume;
@@ -221,7 +281,7 @@ class MixerNotifier extends StateNotifier<MixerState> {
 
   void _applyVolumes(Map<String, TrackState> tracks) {
     for (final entry in tracks.entries) {
-      _players[entry.key]?.setVolume(_effectiveVolume(entry.value));
+      _players[entry.key]?.setVolume(_effectiveVolume(entry.value, tracks));
     }
   }
 
@@ -238,10 +298,13 @@ class MixerNotifier extends StateNotifier<MixerState> {
   Future<void> _disposeAll() async {
     _positionSub?.cancel();
     _stateSub?.cancel();
+    _positionSub = null;
+    _stateSub = null;
     for (final p in _players.values) {
       await p.dispose();
     }
     _players.clear();
+    _durations.clear();
     _masterTrackId = null;
   }
 
