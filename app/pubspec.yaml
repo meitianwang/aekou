@@ -1,0 +1,58 @@
+name: aekou_app
+description: "Aekou — AI Voice Conversion"
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+  cupertino_icons: ^1.0.8
+
+  # State management
+  flutter_riverpod: ^2.6.0
+
+  # Embedded CPython bridge
+  ffi: ^2.1.0
+
+  # Audio
+  just_audio: ^0.9.40
+
+  # File system
+  path_provider: ^2.1.0
+  path: ^1.9.0
+  shared_preferences: ^2.3.0
+
+  # Local model integrity checks
+  crypto: ^3.0.3
+
+  # Routing
+  go_router: ^14.6.0
+
+  # UI
+  file_picker: ^8.1.0
+  record: ^6.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+  generate: true
+
+  assets:
+    - assets/images/
+    - assets/engine/
+
+flutter_launcher_icons:
+  image_path: "assets/images/logo.png"
+  macos:
+    generate: true

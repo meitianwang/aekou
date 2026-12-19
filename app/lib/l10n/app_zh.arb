@@ -1,0 +1,383 @@
+{
+  "@@locale": "zh",
+  "player": "播放",
+  "studio": "工作台",
+  "library": "我的音色",
+  "history": "历史",
+  "myWorks": "我的作品",
+  "worksWithInstrumental": "加伴奏",
+  "worksWithoutInstrumental": "不加伴奏",
+  "noWorksInTab": "这个分类下还没有作品",
+  "searchHint": "搜索...",
+  "noWorks": "暂无作品",
+  "noWorksHint": "转换完成后作品会出现在这里",
+  "originalSinging": "原版演唱",
+  "aiSinging": "AI演唱",
+  "mixer": "混音",
+  "originalAccompaniment": "原唱伴奏",
+  "originalVocals": "原唱人声",
+  "aiAccompaniment": "AI伴奏",
+  "aiVocals": "AI人声",
+  "instrumental": "伴奏",
+  "lyricsSyncTitle": "歌词同步",
+  "lyricsSyncHint": "即将推出",
+  "playAll": "播放全部",
+  "originalTrack": "原始音轨",
+  "originalTrackDesc": "提供你想保留的声音",
+  "targetMelody": "目标旋律",
+  "targetMelodyDesc": "将旋律转换为上方的声音",
+  "convert": "开始转换",
+  "converting": "转换中...",
+  "separating": "分离中...",
+  "newConversion": "新建转换",
+  "tuning": "调音",
+  "worksList": "作品列表",
+  "localConvert": "本地翻唱",
+  "creationCenter": "创作中心",
+  "creationProgress": "创作进度",
+  "modelSwitch": "模型切换",
+  "toneCard": "音色卡片",
+  "lyricsEdit": "歌词改词",
+  "techSupport": "技术支持",
+  "voiceSeparation": "人声分离",
+  "parameters": "参数设置",
+  "extractVocals": "转换前提取人声",
+  "model": "模型",
+  "postprocessing": "后处理",
+  "pitchShift": "音调",
+  "speed": "速度",
+  "advanced": "高级",
+  "diffusionSteps": "扩散步数",
+  "cfgRate": "CFG强度",
+  "autoF0Adjust": "自动调音",
+  "autoF0Desc": "自动对齐目标声音的音高",
+  "semitones": "半音",
+  "none": "无",
+  "denoise": "降噪",
+  "deecho": "去回声",
+  "denoisePlusDeecho": "降噪+去回声",
+  "featuredDemo": "精选引擎示例",
+  "royaltyFreeBeats": "无版权 Beats",
+  "preview": "试听",
+  "voiceLibrary": "我的音色",
+  "noSavedVoices": "暂无保存的音色",
+  "addVoiceHint": "添加音色参考以快速复用",
+  "addVoice": "添加音色",
+  "nameVoice": "命名音色",
+  "voiceName": "音色名称",
+  "save": "保存",
+  "cancel": "取消",
+  "delete": "删除",
+  "rename": "重命名",
+  "deleteVoice": "删除音色？",
+  "deleteVoiceMsg": "从音色库中移除\"{name}\"？",
+  "@deleteVoiceMsg": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noHistory": "暂无历史",
+  "historyHint": "转换完成后会出现在这里",
+  "clearAll": "清空全部",
+  "clearAllConfirm": "清空所有历史？",
+  "clearAllHint": "将删除所有已保存的转换记录。",
+  "audioDeleted": "音频已删除",
+  "saveAs": "另存为",
+  "savedTo": "已保存到 {name}",
+  "@savedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "result": "结果",
+  "clear": "清空",
+  "volume": "音量",
+  "lyricsToggle": "歌词",
+  "prevTrack": "上一曲",
+  "nextTrack": "下一曲",
+  "playPause": "播放/暂停",
+  "noLyrics": "纯音乐，请欣赏",
+  "playerMode": "播放器模式",
+  "publish": "保存",
+  "publishWork": "保存作品",
+  "workTitle": "作品标题",
+  "publishing": "发布中...",
+  "publishSuccess": "已保存到作品",
+  "published": "已保存",
+  "deleteWork": "删除作品？",
+  "deleteWorkHint": "将删除此作品记录",
+  "noWorksPublishHint": "在历史记录中保存作品后会出现在这里",
+  "retry": "重试",
+  "noCreditsTitle": "积分不足",
+  "noCreditsSubtitle": "您的转换积分已用完，请升级套餐",
+  "conversionFailed": "转换失败",
+  "streamEndedUnexpectedly": "连接意外中断，请重试",
+  "errCudaOom": "显存不足（CUDA OOM），请缩短音频或关闭其他占用显存的程序",
+  "errModelMissing": "模型文件缺失，请重新安装本地引擎",
+  "errSeparationFailed": "人声分离失败",
+  "errDouyinInvalidUrl": "无法解析抖音链接，请检查链接是否正确",
+  "errDouyinCookieMissing": "无法从浏览器获取抖音 Cookie。请在 Chrome/Edge 登录 www.douyin.com 后重试",
+  "errDouyinCookieExpired": "抖音 Cookie 已过期，请在浏览器中重新登录后重试",
+  "errDouyinDetailFailed": "获取视频信息失败",
+  "errDouyinDownloadFailed": "下载或提取音频失败",
+  "errDouyinExtractFailed": "抖音导入失败",
+  "progressResolvingLink": "正在解析链接...",
+  "progressFetchingCookie": "正在获取 Cookie...",
+  "progressFetchingDetail": "正在获取视频信息...",
+  "progressDownloadingVideo": "正在下载视频...",
+  "progressExtractingAudio": "正在提取音频...",
+  "progressPostprocessing": "正在后处理人声...",
+  "fromDouyin": "导入本地音视频",
+  "douyinImportTitle": "导入本地音视频",
+  "douyinLinkHint": "选择本机音频或视频文件...",
+  "pasteFromClipboard": "从剪贴板粘贴",
+  "startImport": "开始导入",
+  "importing": "导入中...",
+  "importSuccess": "导入成功: {title}",
+  "@importSuccess": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "unknownTitle": "未知标题",
+  "douyinTrackName": "抖音 - {title}",
+  "@douyinTrackName": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "douyinTrackNameWithAuthor": "抖音 - {title} - {author}",
+  "@douyinTrackNameWithAuthor": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "loginDouyinInBrowser": "去浏览器登录抖音",
+  "error": "错误",
+  "loadFailed": "加载失败",
+  "settings": "设置",
+  "language": "语言",
+  "chinese": "中文",
+  "english": "英文",
+  "ok": "确定",
+  "taskQueue": "处理队列",
+  "clearCompleted": "清除已完成",
+  "noTasks": "暂无任务",
+  "taskPending": "等待中",
+  "taskRunning": "处理中...",
+  "taskDone": "完成",
+  "taskFailed": "失败（已用原始音频保存）",
+  "enhanceDone": "音质提升完成",
+  "enhanceFailed": "音质提升失败",
+  "enhanceNoAudioData": "未收到任何音频数据",
+  "audioFileMissing": "音频文件不存在: {path}",
+  "@audioFileMissing": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "searchVoicesOrWorks": "搜索音色或作品...",
+  "chooseSource": "选择来源",
+  "uploadFromLocal": "从本地上传",
+  "chooseFromLibrary": "从音色库选择",
+  "audioEnhance": "音质增强",
+  "pureVocal": "纯人声",
+  "useThisVoice": "使用此音色",
+  "pause": "暂停",
+  "chooseVoice": "选择音色",
+  "audioTypeConfirmTitle": "音频类型确认",
+  "audioTypeConfirmBody": "你上传的音频是纯人声（无伴奏）吗？\n\n如果不确定，建议重新添加时勾选「音质提升」自动提取人声。",
+  "hasAccompaniment": "否，含有伴奏",
+  "isPureVocalChoice": "是，纯人声",
+  "voiceAdded": "已添加",
+  "addVoiceFailed": "添加音色失败: {error}",
+  "@addVoiceFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "addVoiceTipBody": "建议提供干净的人声（无伴奏、无明显噪音）以获得最佳转换效果。如果音频含有伴奏或噪音，请勾选下方「音质提升」自动提取纯人声。",
+  "voiceSource": "声音来源",
+  "uploadAudio": "上传音频",
+  "recordRealtime": "实时录音",
+  "recording": "录音中...",
+  "stopWithCountdown": "停止 ({seconds}s)",
+  "@stopWithCountdown": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "recordedClip": "录音片段 ({seconds}s)",
+  "@recordedClip": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "myRecording": "我的录音",
+  "fileSelected": "已选择: {name}",
+  "@fileSelected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pickFileFailed": "选择文件失败: {error}",
+  "@pickFileFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "noMicPermission": "没有麦克风权限，请在系统设置中允许",
+  "recordFailed": "录音失败: {error}",
+  "@recordFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "stopRecordFailed": "停止录音失败: {error}",
+  "@stopRecordFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "enterVoiceName": "请输入音色名称",
+  "uploadOrRecordFirst": "请上传或录制音频",
+  "enhanceCheckboxTitle": "音质提升",
+  "enhanceCheckboxDesc": "降噪、回声消除、人声提取（处理需要一定时间）",
+  "voiceTags": "音色标签",
+  "tagHighPitch": "高音",
+  "tagLowPitch": "低音",
+  "tagMixed": "混合",
+  "tagMale": "男声",
+  "tagFemale": "女声",
+  "tagChild": "童声",
+  "engineOutdatedTitle": "本地引擎需要更新",
+  "engineOutdatedSubtitle": "引擎版本过旧，部分功能可能不可用。",
+  "engineFailSpawn": "引擎进程启动失败",
+  "engineFailTimeout": "引擎启动超时（模型加载过久或端口被占用）",
+  "engineFailCrashed": "引擎反复崩溃，已停止重试",
+  "installDoneMsg": "引擎安装完成",
+  "installFailedMsg": "安装失败：{error}",
+  "@installFailedMsg": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "localMediaImportHint": "选择本机音频或视频文件，音频提取完全在此设备上完成。",
+  "errAudioExtractFailed": "无法从本地文件提取音频",
+  "targetLibrary": "目标曲库",
+  "targetLibraryHint": "上传目标歌曲，可选择是否在本机分离人声和伴奏。",
+  "addTarget": "添加目标歌曲",
+  "noTargets": "暂无目标歌曲",
+  "noTargetsHint": "上传一首歌，生成可复用的目标旋律模板。",
+  "targetName": "目标歌曲名称",
+  "targetNameHint": "输入名称",
+  "targetUploadTip": "可以选择是否在本机分离人声和伴奏；如果上传的已经是干净人声，直接保存即可。",
+  "targetPreparing": "准备处理...",
+  "targetProcessing": "正在分离人声和伴奏...",
+  "targetAdded": "已加入目标曲库",
+  "targetAddFailed": "目标歌曲处理失败: {error}",
+  "chooseFromTargets": "从目标曲库选择",
+  "useTarget": "用于调音",
+  "deleteTarget": "删除目标歌曲？",
+  "deleteTargetMsg": "从目标曲库中移除\"{name}\"？",
+  "targetNoAudio": "引擎没有返回可用的音频。",
+  "targetUpload": "上传目标歌曲",
+  "targetUploadRequired": "请输入名称并选择音频文件。",
+  "targetVocals": "仅人声",
+  "targetVocalsAndInstrumental": "人声 + 伴奏",
+  "@targetAddFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@deleteTargetMsg": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "targetSeparate": "分离人声和伴奏",
+  "targetSeparateHint": "完整歌曲请勾选；已经是干净人声则不需要。",
+  "mergeInstrumental": "合并目标伴奏",
+  "mergeInstrumentalHint": "勾选后会额外生成一版翻唱人声 + 目标伴奏的成品。",
+  "withInstrumental": "含伴奏",
+  "previewVocals": "试听人声",
+  "previewInstrumental": "试听伴奏",
+  "separationMode": "分离方式",
+  "separationStandard": "标准：MDX-NET + 降噪/去回声",
+  "separationHighQuality": "高质量：BS-RoFormer（更慢）",
+  "separationRaw": "原声：MDX-NET，不做后处理",
+  "targetEngineUnavailable": "本机引擎未运行或未安装。请在设置中安装/启动引擎，或取消勾选“分离人声和伴奏”；干净人声可直接保存。",
+  "engineFailHint": "稍后重试，或前往设置重新下载引擎。",
+  "engineSectionTitle": "本地 AI 引擎",
+  "engineSectionDesc": "所有声音转换与伴奏分离均在本机完成，音频不会上传云端。",
+  "engineStateReady": "引擎已就绪",
+  "engineStateStarting": "正在加载模型...",
+  "engineStateMissing": "尚未初始化引擎与模型",
+  "engineSetupTitle": "正在准备本地 AI 引擎",
+  "engineSetupSubtitle": "首次使用需下载推理环境与模型资源（支持断点续传，下载完成后永久离线可用）。",
+  "engineSetupFailedTitle": "引擎资源下载失败",
+  "enginePhasePreparing": "正在获取资源清单...",
+  "enginePhaseExtract": "正在解压并配置运行环境...",
+  "enginePhaseCopy": "正在校验并导入离线包 ({done}/{total})...",
+  "@enginePhaseCopy": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "engineDownloadOnline": "在线下载 / 修复",
+  "engineImportOffline": "导入本地离线包",
+  "engineRunInBackground": "后台下载",
+  "enginePickManifestTitle": "选择离线包 manifest.json",
+  "progressSeparatingSource": "正在提取原始音轨人声...",
+  "progressSeparatingTarget": "正在提取目标旋律人声...",
+  "progressStartingConversion": "正在启动声音转换...",
+  "progressConvertingChunks": "正在转换声音（已完成 {count} 段）...",
+  "@progressConvertingChunks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "progressMixingInstrumental": "正在合成目标伴奏..."
+}

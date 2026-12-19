@@ -1,0 +1,662 @@
+{
+  "schema_version": "2.0",
+  "generated_at": "2026-12-19T09:09:13Z",
+  "files": [
+    {
+      "path": "seed-vc/DiT_seed_v2_uvit_whisper_base_f0_44k_bigvgan_pruned_ft_ema_v2.pth",
+      "url": "https://cdn.aekou.site/seed-vc/DiT_seed_v2_uvit_whisper_base_f0_44k_bigvgan_pruned_ft_ema_v2.pth",
+      "size": 820865494,
+      "sha256": "42aef93ffe65857c840d270252fa040f7ba04514945ec460f3ac1ac2a96de684",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "seed-vc/config_dit_mel_seed_uvit_whisper_base_f0_44k.yml",
+      "url": "https://cdn.aekou.site/seed-vc/config_dit_mel_seed_uvit_whisper_base_f0_44k.yml",
+      "size": 2408,
+      "sha256": "ff86f343b08c2def405f075022eeb10dafba23c4eda36d151010f4ca6d7a1a0a",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "campplus/campplus_cn_common.bin",
+      "url": "https://cdn.aekou.site/campplus/campplus_cn_common.bin",
+      "size": 28036335,
+      "sha256": "3388cf5fd3493c9ac9c69851d8e7a8badcfb4f3dc631020c4961371646d5ada8",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "rmvpe/rmvpe.pt",
+      "url": "https://cdn.aekou.site/rmvpe/rmvpe.pt",
+      "size": 181184272,
+      "sha256": "6d62215f4306e3ca278246188607209f09af3dc77ed4232efdd069798c4ec193",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "bigvgan/bigvgan_generator.pt",
+      "url": "https://cdn.aekou.site/bigvgan/bigvgan_generator.pt",
+      "size": 489041291,
+      "sha256": "d9fe7ec6bd0b44ed9d66973d5012d8181c1570b01e5c72df51973e241dccd357",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "bigvgan/config.json",
+      "url": "https://cdn.aekou.site/bigvgan/config.json",
+      "size": 1403,
+      "sha256": "65b7f487bfaf15256056a75f6667ef5f640214c981922a111927873705ea4ddb",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "whisper-small/model.safetensors",
+      "url": "https://cdn.aekou.site/whisper-small/model.safetensors",
+      "size": 966995080,
+      "sha256": "ec4c00f55166b0e8d08fee191f747700ad29ff6673a0ce8d64a799993039d36b",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "whisper-small/config.json",
+      "url": "https://cdn.aekou.site/whisper-small/config.json",
+      "size": 1967,
+      "sha256": "e6a2b489da1b5aed65a8eb8d1e7466fa867ad5643a8bc138ba708bd56b2875c4",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "whisper-small/generation_config.json",
+      "url": "https://cdn.aekou.site/whisper-small/generation_config.json",
+      "size": 3868,
+      "sha256": "71565b8ef50d0bf7a1193ed4bbed195b94e70c18894d81bba2f1233dcec3ab53",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "whisper-small/preprocessor_config.json",
+      "url": "https://cdn.aekou.site/whisper-small/preprocessor_config.json",
+      "size": 184990,
+      "sha256": "9b5cd03a36fbb8a627c64d98a5b5b126ead95a77720723944487311f0110b666",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "whisper-small/normalizer.json",
+      "url": "https://cdn.aekou.site/whisper-small/normalizer.json",
+      "size": 52666,
+      "sha256": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "whisper-small/tokenizer.json",
+      "url": "https://cdn.aekou.site/whisper-small/tokenizer.json",
+      "size": 2480466,
+      "sha256": "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "whisper-small/tokenizer_config.json",
+      "url": "https://cdn.aekou.site/whisper-small/tokenizer_config.json",
+      "size": 282683,
+      "sha256": "2a4c4281cf9f51ac6ccc406fdc711a087afe6530f671fa7b80953edc498275ce",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "whisper-small/vocab.json",
+      "url": "https://cdn.aekou.site/whisper-small/vocab.json",
+      "size": 835550,
+      "sha256": "8f680bba319e01a653d2e8a5dbc17a9157179e0576e6ce74ce0c06356c6e24f9",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "whisper-small/merges.txt",
+      "url": "https://cdn.aekou.site/whisper-small/merges.txt",
+      "size": 493869,
+      "sha256": "2df2990a395e35e8dfbc7511e08c12d56018d8d04691e0133e5d63b21e154dc6",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "whisper-small/special_tokens_map.json",
+      "url": "https://cdn.aekou.site/whisper-small/special_tokens_map.json",
+      "size": 2194,
+      "sha256": "e67ae3a0aaa99abcd9f187138e12db1f65c16a14761c50ef10eef2c174a7a691",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "whisper-small/added_tokens.json",
+      "url": "https://cdn.aekou.site/whisper-small/added_tokens.json",
+      "size": 34604,
+      "sha256": "9715fd2243b6f06a5858b5e32950d2853f73dd5bc201aafcf76f5082a2d8acd1",
+      "category": "convert",
+      "optional": false
+    },
+    {
+      "path": "uvr5_models/UVR-MDX-NET-Inst_HQ_3.onnx",
+      "url": "https://cdn.aekou.site/uvr5_models/UVR-MDX-NET-Inst_HQ_3.onnx",
+      "size": 66759214,
+      "sha256": "317554b07fe1ea5279a77f2b1520a41ea4b93432560c4ffd08792c30fddf9adc",
+      "category": "separate",
+      "optional": false
+    },
+    {
+      "path": "uvr5_models/UVR-DeNoise.pth",
+      "url": "https://cdn.aekou.site/uvr5_models/UVR-DeNoise.pth",
+      "size": 127139365,
+      "sha256": "5addf43ece5bddd18da9f575a02d7ffdb32342414e6ad7ac8d1dd7a04138a628",
+      "category": "separate",
+      "optional": false
+    },
+    {
+      "path": "uvr5_models/UVR-De-Echo-Aggressive.pth",
+      "url": "https://cdn.aekou.site/uvr5_models/UVR-De-Echo-Aggressive.pth",
+      "size": 127139365,
+      "sha256": "1bd1d79d9c5d1b17d20f96f8a9f8aff1b55a83014f70712446bf420c0188e0a0",
+      "category": "separate",
+      "optional": false
+    },
+    {
+      "path": "uvr5_models/mdx_model_data.json",
+      "url": "https://cdn.aekou.site/uvr5_models/mdx_model_data.json",
+      "size": 15358,
+      "sha256": "1aca8f9bcc57233bc714029663a9ec2345d9c7721f91e5e08f46392a879c6a9a",
+      "category": "separate",
+      "optional": false
+    },
+    {
+      "path": "uvr5_models/vr_model_data.json",
+      "url": "https://cdn.aekou.site/uvr5_models/vr_model_data.json",
+      "size": 4380,
+      "sha256": "6a2021b9aa355c10f845b68c73944d47bd9e1fdf37b8a584b14ce8f88b09bb2f",
+      "category": "separate",
+      "optional": false
+    },
+    {
+      "path": "uvr5_models/download_checks.json",
+      "url": "https://cdn.aekou.site/uvr5_models/download_checks.json",
+      "size": 28267,
+      "sha256": "d3622e1fa19c161d3cf704927711b453d593a3f1eb0f2e0838c3136907935151",
+      "category": "separate",
+      "optional": false
+    },
+    {
+      "path": "uvr5_models/model_bs_roformer_ep_368_sdr_12.9628.ckpt",
+      "url": "https://cdn.aekou.site/uvr5_models/model_bs_roformer_ep_368_sdr_12.9628.ckpt",
+      "size": 639317465,
+      "sha256": "f6c94864adfb73bbb0ca58ec14d58dd0b364549e9fb61433ae51916f3e2f8d0b",
+      "category": "separate-alt",
+      "optional": true
+    },
+    {
+      "path": "uvr5_models/model_bs_roformer_ep_368_sdr_12.9628.yaml",
+      "url": "https://cdn.aekou.site/uvr5_models/model_bs_roformer_ep_368_sdr_12.9628.yaml",
+      "size": 2274,
+      "sha256": "aea599b3f9bd4892a9c6bf5ac7c44787d3c99f717903d16054702665d477c86b",
+      "category": "separate-alt",
+      "optional": true
+    },
+    {
+      "path": "uvr5_models/htdemucs_ft.yaml",
+      "url": "https://cdn.aekou.site/uvr5_models/htdemucs_ft.yaml",
+      "size": 149,
+      "sha256": "69470b8c1bbd674437b51bc9fb491327a10ab0396b702c93389b9cf750016346",
+      "category": "separate-alt",
+      "optional": true
+    },
+    {
+      "path": "uvr5_models/04573f0d-f3cf25b2.th",
+      "url": "https://cdn.aekou.site/uvr5_models/04573f0d-f3cf25b2.th",
+      "size": 84141271,
+      "sha256": "cef7ea9aa7740b55a9cdecfc1ffd916c60bdb6a0ec751c34a55d660fb275c891",
+      "category": "separate-alt",
+      "optional": true
+    },
+    {
+      "path": "uvr5_models/92cfc3b6-ef3bcb9c.th",
+      "url": "https://cdn.aekou.site/uvr5_models/92cfc3b6-ef3bcb9c.th",
+      "size": 84141271,
+      "sha256": "5b95667b9bb89156aa54a02a974ce2eeca7d4e00f327e9fe55a2b5b186015ea1",
+      "category": "separate-alt",
+      "optional": true
+    },
+    {
+      "path": "uvr5_models/d12395a8-e57c48e6.th",
+      "url": "https://cdn.aekou.site/uvr5_models/d12395a8-e57c48e6.th",
+      "size": 84141271,
+      "sha256": "8b29a20211097012327b101949fce32b8d7bc08b385fab65148b459dd4a15f2c",
+      "category": "separate-alt",
+      "optional": true
+    },
+    {
+      "path": "uvr5_models/f7e0c4bc-ba3fe64a.th",
+      "url": "https://cdn.aekou.site/uvr5_models/f7e0c4bc-ba3fe64a.th",
+      "size": 84141271,
+      "sha256": "cf288a1addb8f9312fa8310964ba916f1c511f4cbc43a78b715552403eeb96e8",
+      "category": "separate-alt",
+      "optional": true
+    },
+    {
+      "path": "engine/configs/config.json",
+      "url": "https://cdn.aekou.site/engine/configs/config.json",
+      "size": 441,
+      "sha256": "c99d4f9cf6c418cb0406959d65d8cb8ee157402e4c2db5e6c494866a753114d5",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/configs/hifigan.yml",
+      "url": "https://cdn.aekou.site/engine/configs/hifigan.yml",
+      "size": 646,
+      "sha256": "c92c1ab95901f93c531d569e81bde5d0c8a44249c8b7751ace9534ddec25e44a",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/configs/presets/config_dit_mel_seed_uvit_whisper_base_f0_44k.yml",
+      "url": "https://cdn.aekou.site/engine/configs/presets/config_dit_mel_seed_uvit_whisper_base_f0_44k.yml",
+      "size": 2331,
+      "sha256": "9c289dba35c3317e523d505f17337ed1108baae8d8712727d98cd72b8b0e8f7f",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/embedded_engine.py",
+      "url": "https://cdn.aekou.site/engine/embedded_engine.py",
+      "size": 5405,
+      "sha256": "d6fdcb2d0cde3fd0cc2101d1eb7d22ff970d079d84aac85c0083c3e8ebc6042a",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/endpoints.py",
+      "url": "https://cdn.aekou.site/engine/endpoints.py",
+      "size": 24599,
+      "sha256": "7a8cfafbdc04faca5bfab6027b5696214090748738b5cb48aa937107a111d365",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/inference.py",
+      "url": "https://cdn.aekou.site/engine/inference.py",
+      "size": 14888,
+      "sha256": "8484cdd334409c9eaf6f4401a757ec1dd6e468f78d39acd417fcce58abf4962e",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/audio.py",
+      "url": "https://cdn.aekou.site/engine/modules/audio.py",
+      "size": 2411,
+      "sha256": "74d065258b7a4ea94fea8469e95710664eda79ef968a49fed63942fe8f738dde",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/activations.py",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/activations.py",
+      "size": 4504,
+      "sha256": "3ba94028aebabfc994bcd746bf9cbe92ecace528434c922c480be6ada182cad6",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/alias_free_activation/cuda/activation1d.py",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/alias_free_activation/cuda/activation1d.py",
+      "size": 2515,
+      "sha256": "b2ddcfad6c9a51a23a435551d3c9793cd4f517bbe5e739676f933b5004bd2b53",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/alias_free_activation/cuda/anti_alias_activation.cpp",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/alias_free_activation/cuda/anti_alias_activation.cpp",
+      "size": 977,
+      "sha256": "222ce6cd687fdc1d541a4bedbf5f3578f321bc2649996b2747ebc60ddd2e1d8e",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/alias_free_activation/cuda/anti_alias_activation_cuda.cu",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/alias_free_activation/cuda/anti_alias_activation_cuda.cu",
+      "size": 10328,
+      "sha256": "e3fa60fbf80fd95cad6f05dd605c85393b6539d6684502a56b64c348c655de7d",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/alias_free_activation/cuda/compat.h",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/alias_free_activation/cuda/compat.h",
+      "size": 893,
+      "sha256": "39e530d6d9cf5eda60c25b899cf0ba87c70cdca3424de7cb1716adad8f212388",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/alias_free_activation/cuda/load.py",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/alias_free_activation/cuda/load.py",
+      "size": 2594,
+      "sha256": "6ee5cbfaedc6b73cf2bff9677f18bcc5a46c91a088523e853bca12805a909e8a",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/alias_free_activation/cuda/type_shim.h",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/alias_free_activation/cuda/type_shim.h",
+      "size": 5838,
+      "sha256": "3e32f2fec72b2b6749389acd64c336b2932a3764b686634c696af8151df0e38c",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/alias_free_activation/torch/__init__.py",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/alias_free_activation/torch/__init__.py",
+      "size": 200,
+      "sha256": "2e3138e1052e377ba2e51ea59c7d5d255a519559001757af21dbec4cb9c22471",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/alias_free_activation/torch/act.py",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/alias_free_activation/torch/act.py",
+      "size": 825,
+      "sha256": "0b92766f905251989a160f265f672cf76bce1726f7e1d6df63fa7fc403970219",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/alias_free_activation/torch/filter.py",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/alias_free_activation/torch/filter.py",
+      "size": 3401,
+      "sha256": "acf2257276e617dd3161e53abc0a1582e586a3d2d618a43235c7f83818b4e179",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/alias_free_activation/torch/resample.py",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/alias_free_activation/torch/resample.py",
+      "size": 1831,
+      "sha256": "2c7d4c3e897a0b49d2028dc738145429d3e11871bb3c15e8f610c63728ef1bf2",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/bigvgan.py",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/bigvgan.py",
+      "size": 16651,
+      "sha256": "9bcd55cdf977444c9236db34cdd37a7c47b31e3b98128e488a7eed5399f2974a",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/config.json",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/config.json",
+      "size": 1405,
+      "sha256": "88a1f47acf747db0b21e97a389d838566147f7a5464583ff5c8d819d870f03ee",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/env.py",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/env.py",
+      "size": 510,
+      "sha256": "54ae665797fbb20ed3fc9b856be688f6b8a903b0bed8ff7edabff81dd9cdcd33",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/meldataset.py",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/meldataset.py",
+      "size": 11420,
+      "sha256": "691e8413fb4c65ee3f603a43b19bdd69652a06a150ce82e72c43363cd268dfc6",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/bigvgan/utils.py",
+      "url": "https://cdn.aekou.site/engine/modules/bigvgan/utils.py",
+      "size": 2564,
+      "sha256": "82217648462eda8b9a2da977eb73f904d627d66f406f9eb70694e4b66146524d",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/campplus/DTDNN.py",
+      "url": "https://cdn.aekou.site/engine/modules/campplus/DTDNN.py",
+      "size": 5350,
+      "sha256": "a29c0629ba070f33137d37b6ab048b0315fc2595136aaf6d2f785835eda7f884",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/campplus/classifier.py",
+      "url": "https://cdn.aekou.site/engine/modules/campplus/classifier.py",
+      "size": 1798,
+      "sha256": "2c1e9adfcda423bd9fcda07f8d8ef00447c09d09763b2d13f8e5ca6db88d0f70",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/campplus/layers.py",
+      "url": "https://cdn.aekou.site/engine/modules/campplus/layers.py",
+      "size": 9622,
+      "sha256": "b9d9ba3c7224a08c5af6190ffbff815d715e6317601e328d19b116e12055167a",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/commons.py",
+      "url": "https://cdn.aekou.site/engine/modules/commons.py",
+      "size": 15134,
+      "sha256": "09d1cf334fc7cc9fa62773a184bc2125093241c25a8c1fcb45cbb90f57d8cf2c",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/diffusion_transformer.py",
+      "url": "https://cdn.aekou.site/engine/modules/diffusion_transformer.py",
+      "size": 22431,
+      "sha256": "9c4cefca4240aed9a4dd38919b2b925f5df1f3e21afadb77ca5b3c00b5dcc90f",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/encodec.py",
+      "url": "https://cdn.aekou.site/engine/modules/encodec.py",
+      "size": 12030,
+      "sha256": "83dc7d439fa150e8cc8ca1bb071b98ca91109b7fbb08a322ad34d8f4c3efd3dc",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/flow_matching.py",
+      "url": "https://cdn.aekou.site/engine/modules/flow_matching.py",
+      "size": 6585,
+      "sha256": "a41641065ed7905117778d3093e1ab2915885e10e326cb5d328bfb965712c5c5",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/hifigan/f0_predictor.py",
+      "url": "https://cdn.aekou.site/engine/modules/hifigan/f0_predictor.py",
+      "size": 1976,
+      "sha256": "e137abd569ee49103bc32b7341f12dbbedcfb80f90ae0df2c11e47b3b7ec57be",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/hifigan/generator.py",
+      "url": "https://cdn.aekou.site/engine/modules/hifigan/generator.py",
+      "size": 16809,
+      "sha256": "a5b3891b570afaf2ad221810c54940374c1cbc6c85804b7f662f7e81b3016de8",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/length_regulator.py",
+      "url": "https://cdn.aekou.site/engine/modules/length_regulator.py",
+      "size": 6071,
+      "sha256": "7b27440e9b25ea6b77b88910cf45e358e8e76b264acc9108e68ccebbd1bb5dfb",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/openvoice/api.py",
+      "url": "https://cdn.aekou.site/engine/modules/openvoice/api.py",
+      "size": 7121,
+      "sha256": "54d8210afba99c3f0646ba099569a32d5b16e729889f9c20927a50497e7d6c3a",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/openvoice/attentions.py",
+      "url": "https://cdn.aekou.site/engine/modules/openvoice/attentions.py",
+      "size": 16352,
+      "sha256": "528e153fa5d615f8bf891e0603727a66f0837aa13e7ba6ea86884a619e5d789b",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/openvoice/checkpoints_v2/converter/config.json",
+      "url": "https://cdn.aekou.site/engine/modules/openvoice/checkpoints_v2/converter/config.json",
+      "size": 838,
+      "sha256": "9dfff60350b8c63f2c664efd92a61b2516efb22671466960f0e5dfebd881fa47",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/openvoice/commons.py",
+      "url": "https://cdn.aekou.site/engine/modules/openvoice/commons.py",
+      "size": 4956,
+      "sha256": "046943d265635c3d9c99195562e703564a26300981a7db5b87d4cd3fd180ae0d",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/openvoice/mel_processing.py",
+      "url": "https://cdn.aekou.site/engine/modules/openvoice/mel_processing.py",
+      "size": 6106,
+      "sha256": "0fd8fb895b5eb7ecdb479824240bc7d373bd9568c65dbd80bda870973c85b79f",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/openvoice/models.py",
+      "url": "https://cdn.aekou.site/engine/modules/openvoice/models.py",
+      "size": 16768,
+      "sha256": "65bb7a4ca2cb4ef03913542df9dc1c65f078b1586baaa5103ae6f19747ceea6c",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/openvoice/modules.py",
+      "url": "https://cdn.aekou.site/engine/modules/openvoice/modules.py",
+      "size": 18975,
+      "sha256": "4e93492177167fab16f9941c7fa0e20df0b2251508103f878c14dbf5b0c3d1d2",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/openvoice/se_extractor.py",
+      "url": "https://cdn.aekou.site/engine/modules/openvoice/se_extractor.py",
+      "size": 5163,
+      "sha256": "d7e134ffd3993473479e8e8c299c2d8e2fd2f7ede7a71dbfd84fbc3ef4b9c768",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/openvoice/transforms.py",
+      "url": "https://cdn.aekou.site/engine/modules/openvoice/transforms.py",
+      "size": 7253,
+      "sha256": "e6798989a0d75cbec45e7e24e3697e1c4886b3664c6a80a452645ef1d2a93f9c",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/openvoice/utils.py",
+      "url": "https://cdn.aekou.site/engine/modules/openvoice/utils.py",
+      "size": 5776,
+      "sha256": "87c1e5b375503e07098d7d21d5493a96f2a4f084893dade063f6aac5065638bd",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/rmvpe.py",
+      "url": "https://cdn.aekou.site/engine/modules/rmvpe.py",
+      "size": 22660,
+      "sha256": "9bdedba5f1df2bda21c603f4e8f2999cd0ab44aeb53f6fe6fc8a3645b3c87a7a",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "engine/modules/wavenet.py",
+      "url": "https://cdn.aekou.site/engine/modules/wavenet.py",
+      "size": 6457,
+      "sha256": "465b201d20c95b93ccaa8f9966042a9f071d5a45362732f4326d13278e80c2ed",
+      "category": "engine",
+      "optional": false,
+      "install_root": "aekou"
+    },
+    {
+      "path": "env/aekou-env-macos-arm64-20260725.tar.gz",
+      "size": 301465153,
+      "sha256": "f97c1808f3d98c1cb8f96590639e28dc48b26a4fe7c03d8cb32bae7898bf152a",
+      "category": "env",
+      "optional": false,
+      "platform": "macos-arm64",
+      "install_root": "aekou",
+      "extract": true,
+      "url": "https://cdn.aekou.site/env/aekou-env-macos-arm64-20260725.tar.gz"
+    }
+  ]
+}

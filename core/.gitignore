@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+.venv/
+.venv-test/
+build/
+checkpoints/
+*.egg-info/
+.DS_Store
+upload_to_r2.py
