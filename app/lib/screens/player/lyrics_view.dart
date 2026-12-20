@@ -21,7 +21,6 @@ class LyricsView extends StatefulWidget {
   final ValueChanged<int?>? onEdit;
   final VoidCallback? onTranscribe;
   final VoidCallback? onImportLrc;
-  final VoidCallback? onClear;
 
   const LyricsView({
     super.key,
@@ -33,7 +32,6 @@ class LyricsView extends StatefulWidget {
     this.onEdit,
     this.onTranscribe,
     this.onImportLrc,
-    this.onClear,
   });
 
   @override
@@ -324,12 +322,6 @@ class _LyricsViewState extends State<LyricsView> {
   }
 
   Widget _buildActionStrip(ThemeData theme, bool hasLines) {
-    final sourceLabel = switch (widget.source) {
-      LyricsSource.lrc => context.l10n.lyricsSourceLrc,
-      LyricsSource.whisper => context.l10n.lyricsSourceAi,
-      LyricsSource.edited => context.l10n.lyricsSourceEdited,
-      LyricsSource.none => null,
-    };
     final isBusy =
         widget.status == LyricsStatus.transcribing ||
         widget.status == LyricsStatus.loading;
@@ -338,16 +330,6 @@ class _LyricsViewState extends State<LyricsView> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          if (hasLines && sourceLabel != null)
-            Text(
-              sourceLabel,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.38,
-                ),
-                letterSpacing: 0.4,
-              ),
-            ),
           const Spacer(),
           if (widget.onEdit != null) ...[
             _LyricsActionChip(
@@ -371,14 +353,6 @@ class _LyricsViewState extends State<LyricsView> {
               icon: Icons.upload_file_rounded,
               label: context.l10n.lyricsImportLrc,
               onTap: widget.onImportLrc,
-            ),
-          ],
-          if (hasLines && widget.onClear != null) ...[
-            const SizedBox(width: 8),
-            _LyricsActionChip(
-              icon: Icons.close_rounded,
-              label: context.l10n.lyricsClear,
-              onTap: widget.onClear,
             ),
           ],
         ],

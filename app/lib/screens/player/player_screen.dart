@@ -903,9 +903,6 @@ class _InfoLyricsPanelState extends ConsumerState<_InfoLyricsPanel> {
                       ? () => unawaited(lyricsNotifier.transcribeCurrent())
                       : null,
                   onImportLrc: _lyricsAudioPath != null ? _importLrc : null,
-                  onClear: _lyricsAudioPath != null
-                      ? () => unawaited(lyricsNotifier.clearLyrics())
-                      : null,
                 ),
               ),
             ],

@@ -147,7 +147,8 @@ void main() {
 
       expect(find.text('第一句歌词'), findsOneWidget);
       expect(find.text('第二句歌词'), findsOneWidget);
-      expect(find.text('AI 识别'), findsOneWidget);
+      expect(find.text('AI 识别'), findsNothing);
+      expect(find.text('清除歌词'), findsNothing);
 
       await tester.tap(find.text('第一句歌词'));
       expect(soughtTo, Duration.zero);
@@ -184,7 +185,7 @@ void main() {
       expect(find.text('纯音乐，请欣赏'), findsOneWidget);
     });
 
-    testWidgets('shows edited source badge and triggers edit callback', (
+    testWidgets('hides source label and triggers edit callback', (
       tester,
     ) async {
       int? editedIndex = -99;
@@ -207,7 +208,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('已校正'), findsOneWidget);
+      expect(find.text('已校正'), findsNothing);
+      expect(find.text('清除歌词'), findsNothing);
       await tester.tap(find.text('编辑'));
       expect(editedIndex, isNull);
     });
