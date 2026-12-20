@@ -345,5 +345,68 @@
   "tunerNameSectionTitle": "Tuner Name",
   "tunerNameSectionDesc": "Shown beneath the song title in player mode. Defaults to your system username when empty.",
   "tunerNameHint": "Enter your name or nickname",
-  "tunerNameSaved": "Tuner name saved"
+  "tunerNameSaved": "Tuner name saved",
+  "targetUploadMore": "Add More Audio",
+  "targetFilesSelected": "{count} files selected",
+  "@targetFilesSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "targetFilesRequired": "Choose at least one audio file.",
+  "targetMultiNameHint": "Each file name is used as its song title; remove any file below.",
+  "targetClearSelection": "Clear",
+  "targetAddedMultiple": "Added {count} target songs",
+  "@targetAddedMultiple": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "targetQueuedMultiple": "Queued {count} songs for separation",
+  "@targetQueuedMultiple": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "targetPartialAddFailed": "{ok} added, {failed} failed",
+  "@targetPartialAddFailed": {
+    "placeholders": {
+      "ok": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "targetQueueRemaining": " ({count} more queued)",
+  "@targetQueueRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "targetSaveCount": "Save ({count})",
+  "@targetSaveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "targetQueueCount": "Queue ({count})",
+  "@targetQueueCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

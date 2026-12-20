@@ -970,4 +970,51 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tunerNameSaved => '用户名称已保存';
+
+  @override
+  String get targetUploadMore => '继续添加音频';
+
+  @override
+  String targetFilesSelected(int count) {
+    return '已选择 $count 个文件';
+  }
+
+  @override
+  String get targetFilesRequired => '请至少选择一个音频文件。';
+
+  @override
+  String get targetMultiNameHint => '批量上传时自动使用文件名作为歌曲名称，可逐个移除。';
+
+  @override
+  String get targetClearSelection => '清空';
+
+  @override
+  String targetAddedMultiple(int count) {
+    return '已加入 $count 首目标歌曲';
+  }
+
+  @override
+  String targetQueuedMultiple(int count) {
+    return '已将 $count 首歌曲加入分离队列';
+  }
+
+  @override
+  String targetPartialAddFailed(int ok, int failed) {
+    return '成功 $ok 首，失败 $failed 首';
+  }
+
+  @override
+  String targetQueueRemaining(int count) {
+    return '（队列中还有 $count 首等待处理）';
+  }
+
+  @override
+  String targetSaveCount(int count) {
+    return '保存 ($count)';
+  }
+
+  @override
+  String targetQueueCount(int count) {
+    return '加入队列 ($count)';
+  }
 }

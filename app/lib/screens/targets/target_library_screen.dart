@@ -15,15 +15,13 @@ import '../../services/target_db.dart';
 import '../../services/model_installer.dart';
 
 class TargetUploadRequest {
-  final String name;
-  final String filePath;
+  final List<TargetUploadEntry> items;
   final bool separate;
   final String separationModel;
   final String postprocess;
 
   const TargetUploadRequest({
-    required this.name,
-    required this.filePath,
+    required this.items,
     required this.separate,
     required this.separationModel,
     required this.postprocess,
@@ -39,24 +37,47 @@ class TargetLibraryScreen extends ConsumerWidget {
       barrierDismissible: false,
       builder: (_) => const TargetUploadDialog(),
     );
-    if (request == null) return;
+    if (request == null || request.items.isEmpty) return;
 
-    final item = await ref
-        .read(targetLibraryProvider.notifier)
-        .addFromFile(
-          request.filePath,
-          request.name,
-          separate: request.separate,
-          separationModel: request.separationModel,
-          postprocess: request.postprocess,
+    final notifier = ref.read(targetLibraryProvider.notifier);
+    if (request.separate) {
+      notifier.enqueueSeparations(
+        request.items,
+        separationModel: request.separationModel,
+        postprocess: request.postprocess,
+      );
+      if (!context.mounted) return;
+      if (request.items.length > 1) {
+        ref.read(appToastProvider.notifier).state = (
+          title: context.l10n.targetQueuedMultiple(request.items.length),
+          subtitle: request.items.map((e) => e.name).take(2).join('、'),
+          isSuccess: true,
         );
+      }
+      return;
+    }
+
+    final result = await notifier.addDirectFiles(request.items);
     if (!context.mounted) return;
-    // 分离任务完成后由全局处理队列监听统一弹 Toast，避免重复提示且支持切走后后台提示。
-    if (item != null && !request.separate) {
+    final okCount = result.added.length;
+    final failCount = result.failedNames.length;
+    if (okCount == 1 && failCount == 0) {
       ref.read(appToastProvider.notifier).state = (
         title: context.l10n.targetAdded,
-        subtitle: item.name,
+        subtitle: result.added.first.name,
         isSuccess: true,
+      );
+    } else if (okCount > 1 && failCount == 0) {
+      ref.read(appToastProvider.notifier).state = (
+        title: context.l10n.targetAddedMultiple(okCount),
+        subtitle: result.added.map((e) => e.name).take(2).join('、'),
+        isSuccess: true,
+      );
+    } else if (okCount > 0 && failCount > 0) {
+      ref.read(appToastProvider.notifier).state = (
+        title: context.l10n.targetPartialAddFailed(okCount, failCount),
+        subtitle: result.failedNames.take(2).join('、'),
+        isSuccess: false,
       );
     }
   }
@@ -181,9 +202,7 @@ class TargetLibraryScreen extends ConsumerWidget {
                   ),
                 ),
                 FilledButton.icon(
-                  onPressed: state.isProcessing
-                      ? null
-                      : () => _addTarget(context, ref),
+                  onPressed: () => _addTarget(context, ref),
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: Text(context.l10n.addTarget),
                 ),
@@ -207,7 +226,10 @@ class TargetLibraryScreen extends ConsumerWidget {
                       const LinearProgressIndicator(),
                       const SizedBox(height: 6),
                       Text(
-                        state.progressMessage ?? context.l10n.targetProcessing,
+                        state.pendingCount > 0
+                            ? '${state.progressMessage ?? context.l10n.targetProcessing}${context.l10n.targetQueueRemaining(state.pendingCount)}'
+                            : (state.progressMessage ??
+                                  context.l10n.targetProcessing),
                         style: theme.textTheme.bodySmall,
                       ),
                     ],
@@ -501,8 +523,12 @@ class _TargetCardState extends ConsumerState<_TargetCard> {
   }
 }
 
+typedef PickedTargetFile = ({String path, String name});
+
 class TargetUploadDialog extends StatefulWidget {
-  const TargetUploadDialog({super.key});
+  final Future<List<PickedTargetFile>?> Function()? onPickFiles;
+
+  const TargetUploadDialog({super.key, this.onPickFiles});
 
   @override
   State<TargetUploadDialog> createState() => _TargetUploadDialogState();
@@ -510,8 +536,8 @@ class TargetUploadDialog extends StatefulWidget {
 
 class _TargetUploadDialogState extends State<TargetUploadDialog> {
   final _nameController = TextEditingController();
-  String? _filePath;
-  String? _fileName;
+  final List<PickedTargetFile> _files = [];
+  String? _lastAutoName;
   String? _error;
   bool _picking = false;
   bool _separate = false;
@@ -538,23 +564,57 @@ class _TargetUploadDialogState extends State<TargetUploadDialog> {
     super.dispose();
   }
 
+  String _defaultSongName(String fileName) {
+    final base = p.basenameWithoutExtension(fileName).trim();
+    return base.isEmpty ? fileName.trim() : base;
+  }
+
+  void _syncSingleNameField() {
+    final current = _nameController.text.trim();
+    if (_files.length == 1) {
+      final defaultName = _defaultSongName(_files.single.name);
+      if (current.isEmpty || current == _lastAutoName) {
+        _nameController.text = defaultName;
+        _lastAutoName = defaultName;
+      }
+    } else if (_files.isEmpty && current == _lastAutoName) {
+      _nameController.clear();
+      _lastAutoName = null;
+    }
+  }
+
   Future<void> _pickFile() async {
     setState(() => _picking = true);
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['mp3', 'wav', 'flac', 'aac', 'm4a', 'ogg', 'wma'],
-        allowMultiple: false,
-      );
-      final file = result?.files.single;
-      if (file?.path == null) return;
-      setState(() {
-        _filePath = file!.path;
-        _fileName = file.name;
-        _error = null;
-        if (_nameController.text.trim().isEmpty) {
-          _nameController.text = p.basenameWithoutExtension(file.name);
+      final List<PickedTargetFile> picked;
+      if (widget.onPickFiles != null) {
+        picked = await widget.onPickFiles!() ?? const [];
+      } else {
+        final result = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['mp3', 'wav', 'flac', 'aac', 'm4a', 'ogg', 'wma'],
+          allowMultiple: true,
+        );
+        picked = (result?.files ?? const [])
+            .where((f) => f.path != null)
+            .map((f) => (path: f.path!, name: f.name))
+            .toList();
+      }
+      if (picked.isEmpty) return;
+
+      final existingPaths = _files.map((f) => f.path).toSet();
+      final added = <PickedTargetFile>[];
+      for (final file in picked) {
+        if (existingPaths.add(file.path)) {
+          added.add(file);
         }
+      }
+      if (added.isEmpty) return;
+
+      setState(() {
+        _files.addAll(added);
+        _error = null;
+        _syncSingleNameField();
       });
     } catch (e) {
       setState(() => _error = e.toString());
@@ -563,12 +623,47 @@ class _TargetUploadDialogState extends State<TargetUploadDialog> {
     }
   }
 
+  void _removeFileAt(int index) {
+    setState(() {
+      _files.removeAt(index);
+      _error = null;
+      _syncSingleNameField();
+    });
+  }
+
+  void _clearFiles() {
+    setState(() {
+      _files.clear();
+      _error = null;
+      _syncSingleNameField();
+    });
+  }
+
   void _save() {
-    final name = _nameController.text.trim();
-    if (name.isEmpty || _filePath == null) {
-      setState(() => _error = context.l10n.targetUploadRequired);
+    if (_files.isEmpty) {
+      setState(() => _error = context.l10n.targetFilesRequired);
       return;
     }
+
+    final List<TargetUploadEntry> items;
+    if (_files.length == 1) {
+      final name = _nameController.text.trim();
+      if (name.isEmpty) {
+        setState(() => _error = context.l10n.targetUploadRequired);
+        return;
+      }
+      items = [TargetUploadEntry(name: name, filePath: _files.single.path)];
+    } else {
+      items = _files
+          .map(
+            (f) => TargetUploadEntry(
+              name: _defaultSongName(f.name),
+              filePath: f.path,
+            ),
+          )
+          .toList();
+    }
+
     final (model, postprocess) = switch (_preset) {
       'high' => ('model_bs_roformer_ep_368_sdr_12.9628.ckpt', ''),
       'raw' => ('UVR-MDX-NET-Inst_HQ_3.onnx', ''),
@@ -576,8 +671,7 @@ class _TargetUploadDialogState extends State<TargetUploadDialog> {
     };
     Navigator.of(context).pop(
       TargetUploadRequest(
-        name: name,
-        filePath: _filePath!,
+        items: items,
         separate: _separate,
         separationModel: model,
         postprocess: postprocess,
@@ -588,10 +682,17 @@ class _TargetUploadDialogState extends State<TargetUploadDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isMultiple = _files.length > 1;
+    final saveLabel = isMultiple
+        ? (_separate
+              ? context.l10n.targetQueueCount(_files.length)
+              : context.l10n.targetSaveCount(_files.length))
+        : context.l10n.save;
+
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 640),
+        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 680),
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -605,107 +706,228 @@ class _TargetUploadDialogState extends State<TargetUploadDialog> {
                 ),
               ),
               const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primaryContainer.withValues(
-                    alpha: 0.3,
-                  ),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.lightbulb_outline_rounded,
-                      color: theme.colorScheme.primary,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        context.l10n.targetUploadTip,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primaryContainer.withValues(
+                            alpha: 0.3,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.lightbulb_outline_rounded,
+                              color: theme.colorScheme.primary,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                context.l10n.targetUploadTip,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _nameController,
-                decoration: InputDecoration(
-                  labelText: context.l10n.targetName,
-                  hintText: context.l10n.targetNameHint,
-                ),
-                enabled: !_picking,
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: _picking ? null : _pickFile,
-                icon: const Icon(Icons.upload_file_rounded, size: 18),
-                label: Text(
-                  _fileName == null
-                      ? context.l10n.targetUpload
-                      : context.l10n.fileSelected(_fileName!),
-                ),
-              ),
-              const SizedBox(height: 8),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _separate,
-                onChanged: _picking
-                    ? null
-                    : (value) => setState(() => _separate = value ?? false),
-                title: Text(context.l10n.targetSeparate),
-                subtitle: Text(
-                  context.l10n.targetSeparateHint,
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-              if (_separate) ...[
-                const SizedBox(height: 4),
-                DropdownButtonFormField<String>(
-                  initialValue: _preset,
-                  decoration: InputDecoration(
-                    labelText: context.l10n.separationMode,
-                  ),
-                  items: [
-                    DropdownMenuItem(
-                      value: 'standard',
-                      child: Text(context.l10n.separationStandard),
-                    ),
-                    if (_hasHighQuality)
-                      DropdownMenuItem(
-                        value: 'high',
-                        child: Text(context.l10n.separationHighQuality),
+                      const SizedBox(height: 16),
+                      if (!isMultiple) ...[
+                        TextField(
+                          controller: _nameController,
+                          decoration: InputDecoration(
+                            labelText: context.l10n.targetName,
+                            hintText: context.l10n.targetNameHint,
+                          ),
+                          enabled: !_picking,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      OutlinedButton.icon(
+                        onPressed: _picking ? null : _pickFile,
+                        icon: const Icon(Icons.upload_file_rounded, size: 18),
+                        label: Text(
+                          _files.isEmpty
+                              ? context.l10n.targetUpload
+                              : context.l10n.targetUploadMore,
+                        ),
                       ),
-                    DropdownMenuItem(
-                      value: 'raw',
-                      child: Text(context.l10n.separationRaw),
-                    ),
-                  ],
-                  onChanged: _picking
-                      ? null
-                      : (value) {
-                          if (value != null) {
-                            setState(() => _preset = value);
-                          }
-                        },
-                ),
-              ],
-              if (_error != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _error!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
+                      if (_files.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        if (isMultiple)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    context.l10n.targetFilesSelected(
+                                      _files.length,
+                                    ),
+                                    style: theme.textTheme.labelMedium?.copyWith(
+                                      color: theme.colorScheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: _picking ? null : _clearFiles,
+                                  style: TextButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                  ),
+                                  child: Text(context.l10n.targetClearSelection),
+                                ),
+                              ],
+                            ),
+                          ),
+                        Container(
+                          constraints: const BoxConstraints(maxHeight: 180),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: theme.colorScheme.outlineVariant
+                                  .withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            itemCount: _files.length,
+                            separatorBuilder: (_, _) => Divider(
+                              height: 1,
+                              color: theme.colorScheme.outlineVariant
+                                  .withValues(alpha: 0.35),
+                            ),
+                            itemBuilder: (_, index) {
+                              final file = _files[index];
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.audio_file_outlined,
+                                      size: 16,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        isMultiple
+                                            ? _defaultSongName(file.name)
+                                            : file.name,
+                                        style: theme.textTheme.bodySmall,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.close_rounded,
+                                        size: 16,
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 28,
+                                        minHeight: 28,
+                                      ),
+                                      padding: EdgeInsets.zero,
+                                      onPressed: _picking
+                                          ? null
+                                          : () => _removeFileAt(index),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        if (isMultiple) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            context.l10n.targetMultiNameHint,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ],
+                      const SizedBox(height: 8),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: _separate,
+                        onChanged: _picking
+                            ? null
+                            : (value) =>
+                                  setState(() => _separate = value ?? false),
+                        title: Text(context.l10n.targetSeparate),
+                        subtitle: Text(
+                          context.l10n.targetSeparateHint,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                      if (_separate) ...[
+                        const SizedBox(height: 4),
+                        DropdownButtonFormField<String>(
+                          initialValue: _preset,
+                          decoration: InputDecoration(
+                            labelText: context.l10n.separationMode,
+                          ),
+                          items: [
+                            DropdownMenuItem(
+                              value: 'standard',
+                              child: Text(context.l10n.separationStandard),
+                            ),
+                            if (_hasHighQuality)
+                              DropdownMenuItem(
+                                value: 'high',
+                                child: Text(context.l10n.separationHighQuality),
+                              ),
+                            DropdownMenuItem(
+                              value: 'raw',
+                              child: Text(context.l10n.separationRaw),
+                            ),
+                          ],
+                          onChanged: _picking
+                              ? null
+                              : (value) {
+                                  if (value != null) {
+                                    setState(() => _preset = value);
+                                  }
+                                },
+                        ),
+                      ],
+                      if (_error != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          _error!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              ],
-              const SizedBox(height: 24),
+              ),
+              const SizedBox(height: 20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -716,7 +938,7 @@ class _TargetUploadDialogState extends State<TargetUploadDialog> {
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: _save,
-                    child: Text(context.l10n.save),
+                    child: Text(saveLabel),
                   ),
                 ],
               ),

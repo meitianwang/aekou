@@ -1939,6 +1939,72 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'用户名称已保存'**
   String get tunerNameSaved;
+
+  /// No description provided for @targetUploadMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续添加音频'**
+  String get targetUploadMore;
+
+  /// No description provided for @targetFilesSelected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选择 {count} 个文件'**
+  String targetFilesSelected(int count);
+
+  /// No description provided for @targetFilesRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请至少选择一个音频文件。'**
+  String get targetFilesRequired;
+
+  /// No description provided for @targetMultiNameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'批量上传时自动使用文件名作为歌曲名称，可逐个移除。'**
+  String get targetMultiNameHint;
+
+  /// No description provided for @targetClearSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空'**
+  String get targetClearSelection;
+
+  /// No description provided for @targetAddedMultiple.
+  ///
+  /// In zh, this message translates to:
+  /// **'已加入 {count} 首目标歌曲'**
+  String targetAddedMultiple(int count);
+
+  /// No description provided for @targetQueuedMultiple.
+  ///
+  /// In zh, this message translates to:
+  /// **'已将 {count} 首歌曲加入分离队列'**
+  String targetQueuedMultiple(int count);
+
+  /// No description provided for @targetPartialAddFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'成功 {ok} 首，失败 {failed} 首'**
+  String targetPartialAddFailed(int ok, int failed);
+
+  /// No description provided for @targetQueueRemaining.
+  ///
+  /// In zh, this message translates to:
+  /// **'（队列中还有 {count} 首等待处理）'**
+  String targetQueueRemaining(int count);
+
+  /// No description provided for @targetSaveCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存 ({count})'**
+  String targetSaveCount(int count);
+
+  /// No description provided for @targetQueueCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'加入队列 ({count})'**
+  String targetQueueCount(int count);
 }
 
 class _AppLocalizationsDelegate

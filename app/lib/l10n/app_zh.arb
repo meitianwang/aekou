@@ -446,5 +446,68 @@
   "tunerNameSectionTitle": "调音用户名称",
   "tunerNameSectionDesc": "显示在播放器歌名下方，留空时默认使用系统用户名。",
   "tunerNameHint": "输入你的名字或昵称",
-  "tunerNameSaved": "用户名称已保存"
+  "tunerNameSaved": "用户名称已保存",
+  "targetUploadMore": "继续添加音频",
+  "targetFilesSelected": "已选择 {count} 个文件",
+  "@targetFilesSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "targetFilesRequired": "请至少选择一个音频文件。",
+  "targetMultiNameHint": "批量上传时自动使用文件名作为歌曲名称，可逐个移除。",
+  "targetClearSelection": "清空",
+  "targetAddedMultiple": "已加入 {count} 首目标歌曲",
+  "@targetAddedMultiple": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "targetQueuedMultiple": "已将 {count} 首歌曲加入分离队列",
+  "@targetQueuedMultiple": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "targetPartialAddFailed": "成功 {ok} 首，失败 {failed} 首",
+  "@targetPartialAddFailed": {
+    "placeholders": {
+      "ok": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "targetQueueRemaining": "（队列中还有 {count} 首等待处理）",
+  "@targetQueueRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "targetSaveCount": "保存 ({count})",
+  "@targetSaveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "targetQueueCount": "加入队列 ({count})",
+  "@targetQueueCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -995,4 +995,52 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tunerNameSaved => 'Tuner name saved';
+
+  @override
+  String get targetUploadMore => 'Add More Audio';
+
+  @override
+  String targetFilesSelected(int count) {
+    return '$count files selected';
+  }
+
+  @override
+  String get targetFilesRequired => 'Choose at least one audio file.';
+
+  @override
+  String get targetMultiNameHint =>
+      'Each file name is used as its song title; remove any file below.';
+
+  @override
+  String get targetClearSelection => 'Clear';
+
+  @override
+  String targetAddedMultiple(int count) {
+    return 'Added $count target songs';
+  }
+
+  @override
+  String targetQueuedMultiple(int count) {
+    return 'Queued $count songs for separation';
+  }
+
+  @override
+  String targetPartialAddFailed(int ok, int failed) {
+    return '$ok added, $failed failed';
+  }
+
+  @override
+  String targetQueueRemaining(int count) {
+    return ' ($count more queued)';
+  }
+
+  @override
+  String targetSaveCount(int count) {
+    return 'Save ($count)';
+  }
+
+  @override
+  String targetQueueCount(int count) {
+    return 'Queue ($count)';
+  }
 }

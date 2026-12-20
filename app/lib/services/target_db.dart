@@ -49,6 +49,7 @@ class TargetDB {
 
   Directory? _dir;
   Future<void> _writeQueue = Future.value();
+  int _seq = 0;
 
   Future<T> _serialized<T>(Future<T> Function() action) {
     final result = _writeQueue.then((_) => action());
@@ -99,7 +100,12 @@ class TargetDB {
   }) {
     return _serialized(() async {
       final dir = await _getDir();
-      final id = DateTime.now().millisecondsSinceEpoch.toRadixString(36);
+      final items = await loadAll();
+      final existingIds = items.map((e) => e.id).toSet();
+      var id = '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}_${_seq++}';
+      while (existingIds.contains(id)) {
+        id = '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}_${_seq++}';
+      }
       final vocalsFile = '${id}_vocals${_extension(vocalsPath)}';
       final instrumentalFile = instrumentalPath == null
           ? null

@@ -63,6 +63,62 @@ class EnhanceTaskNotifier extends StateNotifier<EnhanceTaskQueueState> {
     return id;
   }
 
+  /// 批量追加等待执行的外部任务到队列头部，保持传入顺序（首项在最上方）。
+  List<String> enqueueExternalTasks(
+    List<({String name, EnhanceTaskKind kind, bool autoOpenPanel})> entries,
+  ) {
+    if (entries.isEmpty) return const [];
+    final newTasks = <EnhanceTask>[];
+    final ids = <String>[];
+    for (final entry in entries) {
+      final id = _nextId();
+      ids.add(id);
+      newTasks.add(
+        EnhanceTask(
+          id: id,
+          name: entry.name,
+          kind: entry.kind,
+          status: EnhanceTaskStatus.pending,
+          autoOpenPanel: entry.autoOpenPanel,
+        ),
+      );
+    }
+    state = state.copyWith(tasks: [...newTasks, ...state.tasks]);
+    return ids;
+  }
+
+  /// 将等待中的任务切换为运行中。
+  void startPendingTask(String id, {String? progressMessage}) {
+    _updateTask(
+      id,
+      (t) => t.copyWith(
+        status: EnhanceTaskStatus.running,
+        progressMessage: progressMessage,
+        clearProgress: progressMessage == null || progressMessage.isEmpty,
+        clearError: true,
+      ),
+    );
+  }
+
+  /// 批量将指定任务标记为失败（用于引擎未启动等批次级中止场景）。
+  void failPendingTasks(Iterable<String> ids, String? errorMessage) {
+    final idSet = ids.toSet();
+    if (idSet.isEmpty || !mounted) return;
+    state = state.copyWith(
+      tasks: state.tasks
+          .map(
+            (t) => idSet.contains(t.id)
+                ? t.copyWith(
+                    status: EnhanceTaskStatus.failed,
+                    clearProgress: true,
+                    errorMessage: errorMessage,
+                  )
+                : t,
+          )
+          .toList(),
+    );
+  }
+
   void updateTaskProgress(String id, String? progressMessage) {
     _updateTask(
       id,

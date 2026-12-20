@@ -6,6 +6,7 @@ class TargetLibraryState {
   final bool isProcessing;
   final String? processingName;
   final String? progressMessage;
+  final int pendingCount;
   final String? errorMessage;
 
   const TargetLibraryState({
@@ -14,6 +15,7 @@ class TargetLibraryState {
     this.isProcessing = false,
     this.processingName,
     this.progressMessage,
+    this.pendingCount = 0,
     this.errorMessage,
   });
 
@@ -23,6 +25,7 @@ class TargetLibraryState {
     bool? isProcessing,
     String? processingName,
     String? progressMessage,
+    int? pendingCount,
     String? errorMessage,
     bool clearProcessing = false,
     bool clearError = false,
@@ -37,6 +40,7 @@ class TargetLibraryState {
       progressMessage: clearProcessing
           ? null
           : (progressMessage ?? this.progressMessage),
+      pendingCount: clearProcessing ? 0 : (pendingCount ?? this.pendingCount),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }

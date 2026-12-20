@@ -13,6 +13,7 @@ import 'package:aekou_app/services/inference_api.dart';
 import 'package:aekou_app/services/portal_api.dart';
 import 'package:aekou_app/services/providers.dart';
 import 'package:aekou_app/services/target_db.dart';
+import 'package:aekou_app/screens/targets/target_library_screen.dart';
 import 'package:aekou_app/widgets/enhance_task_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -259,12 +260,298 @@ void main() {
       expect(find.text('十年 → 富士山下'), findsNothing);
     },
   );
+
+  test(
+    'TargetLibraryNotifier.addDirectFiles saves multiple files without ID collision',
+    () async {
+      final root =
+          await Directory.systemTemp.createTemp('aekou-target-direct-');
+      try {
+        final paths = [
+          '${root.path}/song_a.wav',
+          '${root.path}/song_b.wav',
+          '${root.path}/song_c.wav',
+        ];
+        for (final path in paths) {
+          File(path).writeAsBytesSync(_buildSilentWav());
+        }
+        final targetDb = TargetDB.forTesting(Directory('${root.path}/targets'));
+        final container = ProviderContainer(
+          overrides: [
+            inferenceApiProvider.overrideWithValue(_StagedInferenceApi(root)),
+            targetDbProvider.overrideWithValue(targetDb),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final result = await container
+            .read(targetLibraryProvider.notifier)
+            .addDirectFiles([
+              TargetUploadEntry(name: '白月光与朱砂痣', filePath: paths[0]),
+              TargetUploadEntry(name: '春风吹', filePath: paths[1]),
+              TargetUploadEntry(name: '发如雪', filePath: paths[2]),
+            ]);
+
+        expect(result.failedNames, isEmpty);
+        expect(result.added.length, 3);
+        expect(result.added.map((e) => e.id).toSet().length, 3);
+        expect(result.added.map((e) => e.vocalsFile).toSet().length, 3);
+        final stored = await targetDb.loadAll();
+        expect(
+          stored.map((e) => e.name).toSet(),
+          {'白月光与朱砂痣', '春风吹', '发如雪'},
+        );
+      } finally {
+        if (await root.exists()) {
+          await root.delete(recursive: true);
+        }
+      }
+    },
+  );
+
+  test(
+    'TargetLibraryNotifier.enqueueSeparations runs queued songs sequentially and isolates failures',
+    () async {
+      final root =
+          await Directory.systemTemp.createTemp('aekou-target-batch-sep-');
+      try {
+        final pathA = '${root.path}/a.wav';
+        final pathB = '${root.path}/b.wav';
+        final pathC = '${root.path}/c.wav';
+        for (final path in [pathA, pathB, pathC]) {
+          File(path).writeAsBytesSync(_buildSilentWav());
+        }
+
+        final gateA = Completer<void>();
+        final gateC = Completer<void>();
+        var activeSeparations = 0;
+        var maxConcurrentSeparations = 0;
+        final startedOrder = <String>[];
+
+        final fakeApi = _StagedInferenceApi(
+          root,
+          separateGatesByPath: {pathA: gateA, pathC: gateC},
+          failSeparatePaths: {pathB},
+          onSeparateStart: (path) {
+            startedOrder.add(path);
+            activeSeparations++;
+            if (activeSeparations > maxConcurrentSeparations) {
+              maxConcurrentSeparations = activeSeparations;
+            }
+          },
+          onSeparateEnd: (_) => activeSeparations--,
+        );
+        final targetDb = TargetDB.forTesting(Directory('${root.path}/targets'));
+        final container = ProviderContainer(
+          overrides: [
+            inferenceApiProvider.overrideWithValue(fakeApi),
+            targetDbProvider.overrideWithValue(targetDb),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final ids = container
+            .read(targetLibraryProvider.notifier)
+            .enqueueSeparations([
+              TargetUploadEntry(name: '白月光', filePath: pathA),
+              TargetUploadEntry(name: '损坏文件', filePath: pathB),
+              TargetUploadEntry(name: '关山酒', filePath: pathC),
+            ]);
+
+        expect(ids.length, 3);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        // Song A running, B and C pending in order at top of queue.
+        final q1 = container.read(enhanceTaskQueueProvider);
+        expect(q1.activeCount, 3);
+        expect(q1.tasks.map((t) => t.name).toList(), ['白月光', '损坏文件', '关山酒']);
+        expect(q1.tasks.map((t) => t.status).toList(), [
+          EnhanceTaskStatus.running,
+          EnhanceTaskStatus.pending,
+          EnhanceTaskStatus.pending,
+        ]);
+        expect(q1.tasks.first.autoOpenPanel, isTrue);
+        expect(q1.tasks[1].autoOpenPanel, isFalse);
+        expect(container.read(targetLibraryProvider).pendingCount, 2);
+
+        // Complete A -> B runs & fails -> C automatically starts.
+        gateA.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+
+        final q2 = container.read(enhanceTaskQueueProvider);
+        expect(q2.tasks.map((t) => t.status).toList(), [
+          EnhanceTaskStatus.done,
+          EnhanceTaskStatus.failed,
+          EnhanceTaskStatus.running,
+        ]);
+        expect(q2.tasks[1].errorMessage, contains('分离失败'));
+        expect(container.read(targetLibraryProvider).pendingCount, 0);
+
+        gateC.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+
+        final q3 = container.read(enhanceTaskQueueProvider);
+        expect(q3.activeCount, 0);
+        expect(q3.tasks.map((t) => t.status).toList(), [
+          EnhanceTaskStatus.done,
+          EnhanceTaskStatus.failed,
+          EnhanceTaskStatus.done,
+        ]);
+        expect(maxConcurrentSeparations, 1);
+        expect(startedOrder, [pathA, pathB, pathC]);
+
+        final libState = container.read(targetLibraryProvider);
+        expect(libState.isProcessing, isFalse);
+        expect(libState.pendingCount, 0);
+        expect(libState.items.map((e) => e.name).toSet(), {'白月光', '关山酒'});
+      } finally {
+        if (await root.exists()) {
+          await root.delete(recursive: true);
+        }
+      }
+    },
+  );
+
+  test(
+    'TargetLibraryNotifier.enqueueSeparations fails remaining tasks when engine unavailable',
+    () async {
+      final root =
+          await Directory.systemTemp.createTemp('aekou-target-no-engine-');
+      try {
+        final fakeApi = _StagedInferenceApi(root, statusAvailable: false);
+        final targetDb = TargetDB.forTesting(Directory('${root.path}/targets'));
+        final container = ProviderContainer(
+          overrides: [
+            inferenceApiProvider.overrideWithValue(fakeApi),
+            targetDbProvider.overrideWithValue(targetDb),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(targetLibraryProvider.notifier).enqueueSeparations([
+          TargetUploadEntry(name: '一', filePath: '${root.path}/1.wav'),
+          TargetUploadEntry(name: '二', filePath: '${root.path}/2.wav'),
+          TargetUploadEntry(name: '三', filePath: '${root.path}/3.wav'),
+        ]);
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+
+        final queue = container.read(enhanceTaskQueueProvider);
+        expect(queue.activeCount, 0);
+        expect(
+          queue.tasks.every((t) => t.status == EnhanceTaskStatus.failed),
+          isTrue,
+        );
+        expect(container.read(targetLibraryProvider).isProcessing, isFalse);
+        expect(container.read(targetLibraryProvider).pendingCount, 0);
+      } finally {
+        if (await root.exists()) {
+          await root.delete(recursive: true);
+        }
+      }
+    },
+  );
+
+  testWidgets(
+    'TargetUploadDialog supports picking multiple files, deduplicating, removing, and queueing',
+    (tester) async {
+      TargetUploadRequest? submitted;
+      var pickCount = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  submitted = await showDialog<TargetUploadRequest>(
+                    context: context,
+                    builder: (_) => TargetUploadDialog(
+                      onPickFiles: () async {
+                        pickCount++;
+                        if (pickCount == 1) {
+                          return [
+                            (path: '/tmp/a.m4a', name: '白月光与朱砂痣-翻唱.m4a'),
+                            (path: '/tmp/b.mp3', name: '春风吹-翻唱.mp3'),
+                          ];
+                        }
+                        return [
+                          // Duplicate should be ignored
+                          (path: '/tmp/a.m4a', name: '白月光与朱砂痣-翻唱.m4a'),
+                          (path: '/tmp/c.mp3', name: '发如雪-翻唱.mp3'),
+                        ];
+                      },
+                    ),
+                  );
+                },
+                child: const Text('打开弹窗'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('打开弹窗'));
+      await tester.pumpAndSettle();
+
+      // First pick: 2 files
+      await tester.tap(find.text('上传目标歌曲'));
+      await tester.pumpAndSettle();
+      expect(find.text('已选择 2 个文件'), findsOneWidget);
+      expect(find.text('白月光与朱砂痣-翻唱'), findsOneWidget);
+      expect(find.text('春风吹-翻唱'), findsOneWidget);
+      expect(find.text('保存 (2)'), findsOneWidget);
+      expect(find.text('目标歌曲名称'), findsNothing);
+
+      // Second pick: 1 duplicate + 1 new => 3 files
+      await tester.tap(find.text('继续添加音频'));
+      await tester.pumpAndSettle();
+      expect(find.text('已选择 3 个文件'), findsOneWidget);
+      expect(find.text('发如雪-翻唱'), findsOneWidget);
+
+      // Remove second item ("春风吹-翻唱")
+      await tester.tap(find.byIcon(Icons.close_rounded).at(1));
+      await tester.pumpAndSettle();
+      expect(find.text('已选择 2 个文件'), findsOneWidget);
+      expect(find.text('春风吹-翻唱'), findsNothing);
+
+      // Enable separation -> button switches to "加入队列 (2)"
+      await tester.tap(find.text('分离人声和伴奏'));
+      await tester.pumpAndSettle();
+      expect(find.text('加入队列 (2)'), findsOneWidget);
+
+      await tester.tap(find.text('加入队列 (2)'));
+      await tester.pumpAndSettle();
+
+      expect(submitted, isNotNull);
+      expect(submitted!.separate, isTrue);
+      expect(
+        submitted!.items.map((e) => (e.name, e.filePath)).toList(),
+        [
+          ('白月光与朱砂痣-翻唱', '/tmp/a.m4a'),
+          ('发如雪-翻唱', '/tmp/c.mp3'),
+        ],
+      );
+    },
+  );
 }
 
 class _StagedInferenceApi extends InferenceApi {
   final Directory root;
   final Completer<void>? convertGate;
   final Completer<void>? separateGate;
+  final Map<String, Completer<void>> separateGatesByPath;
+  final Set<String> failSeparatePaths;
+  final bool statusAvailable;
+  final void Function(String path)? onSeparateStart;
+  final void Function(String path)? onSeparateEnd;
   final String? convertErrorMessage;
   int _seq = 0;
 
@@ -272,11 +559,17 @@ class _StagedInferenceApi extends InferenceApi {
     this.root, {
     this.convertGate,
     this.separateGate,
+    this.separateGatesByPath = const {},
+    this.failSeparatePaths = const {},
+    this.statusAvailable = true,
+    this.onSeparateStart,
+    this.onSeparateEnd,
     this.convertErrorMessage,
   });
 
   @override
-  Future<Map<String, dynamic>?> fetchStatus() async => const {'loaded': true};
+  Future<Map<String, dynamic>?> fetchStatus() async =>
+      statusAvailable ? const {'loaded': true} : null;
 
   @override
   Stream<Map<String, dynamic>> separate({
@@ -285,17 +578,29 @@ class _StagedInferenceApi extends InferenceApi {
     String postprocess = '',
     String singleStem = '',
   }) async* {
-    yield {'type': 'progress', 'code': 'separating'};
-    yield {'type': 'progress', 'code': 'postprocessing'};
-    if (separateGate != null) {
-      await separateGate!.future;
+    onSeparateStart?.call(audioPath);
+    try {
+      yield {'type': 'progress', 'code': 'separating'};
+      yield {'type': 'progress', 'code': 'postprocessing'};
+      if (failSeparatePaths.contains(audioPath)) {
+        yield {'type': 'error', 'message': '分离失败'};
+        return;
+      }
+      final pathGate = separateGatesByPath[audioPath];
+      if (pathGate != null) {
+        await pathGate.future;
+      } else if (separateGate != null) {
+        await separateGate!.future;
+      }
+      final vocals = File('${root.path}/vocals_${_seq++}.wav')
+        ..writeAsBytesSync(_buildSilentWav());
+      final inst = File('${root.path}/inst_${_seq++}.wav')
+        ..writeAsBytesSync(_buildSilentWav());
+      yield {'type': 'stem', 'name': 'Vocals', 'path': vocals.path};
+      yield {'type': 'stem', 'name': 'Instrumental', 'path': inst.path};
+    } finally {
+      onSeparateEnd?.call(audioPath);
     }
-    final vocals = File('${root.path}/vocals_${_seq++}.wav')
-      ..writeAsBytesSync(_buildSilentWav());
-    final inst = File('${root.path}/inst_${_seq++}.wav')
-      ..writeAsBytesSync(_buildSilentWav());
-    yield {'type': 'stem', 'name': 'Vocals', 'path': vocals.path};
-    yield {'type': 'stem', 'name': 'Instrumental', 'path': inst.path};
   }
 
   @override
