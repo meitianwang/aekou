@@ -120,7 +120,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toneCard => '音色卡片';
 
   @override
-  String get lyricsEdit => '歌词改词';
+  String get lyricsEdit => '编辑';
 
   @override
   String get techSupport => '技术支持';
@@ -883,4 +883,79 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get nowPlaying => '正在播放';
+
+  @override
+  String get lyricsTranscribing => '正在离线识别歌词...';
+
+  @override
+  String get lyricsImportLrc => '导入 LRC';
+
+  @override
+  String get lyricsTranscribe => '识别歌词';
+
+  @override
+  String get lyricsRetranscribe => '重新识别';
+
+  @override
+  String get lyricsClear => '清除歌词';
+
+  @override
+  String get lyricsSourceAi => 'AI 识别';
+
+  @override
+  String get lyricsSourceLrc => '本地 LRC';
+
+  @override
+  String get lyricsSourceEdited => '已校正';
+
+  @override
+  String get lyricsEditTitle => '编辑与校正歌词';
+
+  @override
+  String get lyricsEditModeLines => '逐行校对';
+
+  @override
+  String get lyricsEditModeRaw => 'LRC 原文';
+
+  @override
+  String get lyricsAddLine => '添加一行';
+
+  @override
+  String get lyricsShiftAll => '整体偏移';
+
+  @override
+  String get lyricsSetCurrentTime => '设为当前播放时间';
+
+  @override
+  String get lyricsLineTimeBack => '提前 0.5 秒';
+
+  @override
+  String get lyricsLineTimeForward => '延后 0.5 秒';
+
+  @override
+  String get lyricsDeleteLine => '删除此行';
+
+  @override
+  String get lyricsLinePlaceholder => '输入歌词内容...';
+
+  @override
+  String get lyricsRawPlaceholder => '[00:00.00]第一句歌词\n[00:04.20]第二句歌词';
+
+  @override
+  String get lyricsRawInvalidFormat => '未检测到有效时间轴，请使用 [mm:ss.xx]歌词 格式';
+
+  @override
+  String get lyricsEmptyEditorHint => '暂无歌词，点击「添加一行」或切换到「LRC 原文」粘贴';
+
+  @override
+  String get lyricsSaved => '歌词已保存';
+
+  @override
+  String get lyricsImportFailed => '导入 LRC 失败';
+
+  @override
+  String get lyricsTranscribeFailed => '歌词识别失败，请稍后重试';
+
+  @override
+  String get lyricsHintClickToSeek => '点击任意一句歌词可跳转播放';
 }

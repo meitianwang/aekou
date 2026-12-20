@@ -81,6 +81,30 @@ class InferenceApi {
     yield* _events(result);
   }
 
+  Future<({List<Map<String, dynamic>> segments, String language})>
+      transcribeLyrics({
+    required String audioPath,
+    String? language,
+  }) async {
+    final result = await EmbeddedPython.request('transcribe', {
+      'audio_path': audioPath,
+      if (language != null && language.isNotEmpty) 'language': language,
+    });
+    final error = result['error'];
+    if (error != null) throw StateError(error.toString());
+    final rawSegments = result['segments'];
+    final segments = rawSegments is List
+        ? rawSegments
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList()
+        : <Map<String, dynamic>>[];
+    return (
+      segments: segments,
+      language: result['language'] as String? ?? '',
+    );
+  }
+
   Stream<Map<String, dynamic>> _events(Map<String, dynamic> result) async* {
     final error = result['error'];
     if (error != null) throw StateError(error.toString());

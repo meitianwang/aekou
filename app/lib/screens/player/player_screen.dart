@@ -1,15 +1,20 @@
+import 'dart:async';
 import 'dart:math';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../config/l10n.dart';
+import '../../models/lyrics_notifier.dart';
 import '../../models/mixer_notifier.dart';
 import '../../models/mixer_state.dart';
 import '../../models/works_notifier.dart';
 import '../../services/providers.dart';
 import '../../widgets/works_list_panel.dart';
+import 'lyrics_edit_dialog.dart';
+import 'lyrics_view.dart';
 
 // ═══════════════════════════════════════
 // PlayerScreen — NetEase Cloud Music style
@@ -724,12 +729,99 @@ class _TonearmPainter extends CustomPainter {
 // Info + Lyrics Panel (right side)
 // ═══════════════════════════════════════
 
-class _InfoLyricsPanel extends StatelessWidget {
+class _InfoLyricsPanel extends ConsumerStatefulWidget {
   final MixerState mixer;
   const _InfoLyricsPanel({required this.mixer});
 
   @override
+  ConsumerState<_InfoLyricsPanel> createState() => _InfoLyricsPanelState();
+}
+
+class _InfoLyricsPanelState extends ConsumerState<_InfoLyricsPanel> {
+  String? _lastSyncedPath;
+
+  String? get _lyricsAudioPath =>
+      widget.mixer.currentQueueItem?.vocalsPath ??
+      widget.mixer.primaryAudioPath;
+
+  String? get _transcribeAudioPath =>
+      widget.mixer.tracks[TrackIds.aiVocals]?.filePath ??
+      widget.mixer.tracks[TrackIds.originalVocals]?.filePath ??
+      _lyricsAudioPath;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncLyrics());
+  }
+
+  @override
+  void didUpdateWidget(covariant _InfoLyricsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_lyricsAudioPath != _lastSyncedPath) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncLyrics());
+    }
+  }
+
+  void _syncLyrics() {
+    if (!mounted) return;
+    final path = _lyricsAudioPath;
+    if (path == _lastSyncedPath) return;
+    _lastSyncedPath = path;
+    unawaited(
+      ref.read(lyricsProvider.notifier).syncTrack(
+        audioPath: path,
+        transcribePath: _transcribeAudioPath,
+      ),
+    );
+  }
+
+  Future<void> _editLyrics(int? initialFocusIndex) async {
+    final lyrics = ref.read(lyricsProvider);
+    final mixerNotifier = ref.read(mixerProvider.notifier);
+    final updated = await showLyricsEditDialog(
+      context,
+      initialLines: lyrics.lines,
+      getCurrentPosition: () => ref.read(mixerProvider).position,
+      onSeek: widget.mixer.hasContent
+          ? (pos) => mixerNotifier.seek(pos)
+          : null,
+      initialFocusIndex: initialFocusIndex,
+    );
+    if (updated == null || !mounted) return;
+    await ref.read(lyricsProvider.notifier).saveEditedLines(updated);
+    if (!mounted) return;
+    ref.read(appToastProvider.notifier).state = (
+      title: context.l10n.lyricsSaved,
+      subtitle: '',
+      isSuccess: true,
+    );
+  }
+
+  Future<void> _importLrc() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['lrc', 'txt'],
+    );
+    final filePath = result?.files.single.path;
+    if (filePath == null || !mounted) return;
+
+    final ok = await ref.read(lyricsProvider.notifier).importLrc(filePath);
+    if (!ok && mounted) {
+      ref.read(appToastProvider.notifier).state = (
+        title: context.l10n.lyricsImportFailed,
+        subtitle: '',
+        isSuccess: false,
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final mixer = widget.mixer;
+    final lyrics = ref.watch(lyricsProvider);
+    final mixerNotifier = ref.read(mixerProvider.notifier);
+    final lyricsNotifier = ref.read(lyricsProvider.notifier);
     final theme = Theme.of(context);
     final title = mixer.cleanTitle.isNotEmpty
         ? mixer.cleanTitle
@@ -760,64 +852,16 @@ class _InfoLyricsPanel extends StatelessWidget {
             children: [
               SizedBox(height: topPad),
               // Song title
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  Text(
-                    title.isEmpty ? context.l10n.noWorks : title,
-                    style: theme.textTheme.displaySmall?.copyWith(
-                      fontSize: 36,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                      height: 1.2,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 2,
-                  ),
-                  // Tag chip
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: mixer.abSource == PlaybackSource.ai
-                          ? theme.colorScheme.primary.withValues(alpha: 0.2)
-                          : theme.colorScheme.surface.withValues(alpha: 0.5),
-                      border: Border.all(
-                        color: mixer.abSource == PlaybackSource.ai
-                            ? theme.colorScheme.primary.withValues(alpha: 0.6)
-                            : theme.colorScheme.outlineVariant,
-                      ),
-                      borderRadius: BorderRadius.circular(8),
-                      boxShadow: mixer.abSource == PlaybackSource.ai
-                          ? [
-                              BoxShadow(
-                                color: theme.colorScheme.primary.withValues(
-                                  alpha: 0.2,
-                                ),
-                                blurRadius: 10,
-                                offset: const Offset(0, 2),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Text(
-                      mixer.abSource == PlaybackSource.ai
-                          ? 'AI'
-                          : context.l10n.originalSinging,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontSize: 12,
-                        color: mixer.abSource == PlaybackSource.ai
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
+              Text(
+                title.isEmpty ? context.l10n.noWorks : title,
+                style: theme.textTheme.displaySmall?.copyWith(
+                  fontSize: 36,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  height: 1.2,
+                ),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 2,
               ),
               const SizedBox(height: 12),
               // Metadata line
@@ -846,17 +890,22 @@ class _InfoLyricsPanel extends StatelessWidget {
               ),
               // Lyrics area
               Expanded(
-                child: Center(
-                  child: Text(
-                    context.l10n.noLyrics,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.6,
-                      ),
-                      fontWeight: FontWeight.w300,
-                      letterSpacing: 2.0,
-                    ),
-                  ),
+                child: LyricsView(
+                  lines: lyrics.lines,
+                  position: mixer.position,
+                  status: lyrics.status,
+                  source: lyrics.source,
+                  onSeek: mixer.hasContent
+                      ? (pos) => mixerNotifier.seek(pos)
+                      : null,
+                  onEdit: _lyricsAudioPath != null ? _editLyrics : null,
+                  onTranscribe: _lyricsAudioPath != null
+                      ? () => unawaited(lyricsNotifier.transcribeCurrent())
+                      : null,
+                  onImportLrc: _lyricsAudioPath != null ? _importLrc : null,
+                  onClear: _lyricsAudioPath != null
+                      ? () => unawaited(lyricsNotifier.clearLyrics())
+                      : null,
                 ),
               ),
             ],

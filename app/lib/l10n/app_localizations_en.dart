@@ -120,7 +120,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toneCard => 'Tone Card';
 
   @override
-  String get lyricsEdit => 'Edit Lyrics';
+  String get lyricsEdit => 'Edit';
 
   @override
   String get techSupport => 'Support';
@@ -904,4 +904,82 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nowPlaying => 'Now Playing';
+
+  @override
+  String get lyricsTranscribing => 'Transcribing lyrics locally...';
+
+  @override
+  String get lyricsImportLrc => 'Import LRC';
+
+  @override
+  String get lyricsTranscribe => 'Recognize Lyrics';
+
+  @override
+  String get lyricsRetranscribe => 'Re-transcribe';
+
+  @override
+  String get lyricsClear => 'Clear Lyrics';
+
+  @override
+  String get lyricsSourceAi => 'AI';
+
+  @override
+  String get lyricsSourceLrc => 'LRC';
+
+  @override
+  String get lyricsSourceEdited => 'Edited';
+
+  @override
+  String get lyricsEditTitle => 'Edit & Correct Lyrics';
+
+  @override
+  String get lyricsEditModeLines => 'Lines';
+
+  @override
+  String get lyricsEditModeRaw => 'Raw LRC';
+
+  @override
+  String get lyricsAddLine => 'Add line';
+
+  @override
+  String get lyricsShiftAll => 'Shift all';
+
+  @override
+  String get lyricsSetCurrentTime => 'Set to current position';
+
+  @override
+  String get lyricsLineTimeBack => '-0.5s';
+
+  @override
+  String get lyricsLineTimeForward => '+0.5s';
+
+  @override
+  String get lyricsDeleteLine => 'Delete line';
+
+  @override
+  String get lyricsLinePlaceholder => 'Enter lyric line...';
+
+  @override
+  String get lyricsRawPlaceholder =>
+      '[00:00.00]First line\n[00:04.20]Second line';
+
+  @override
+  String get lyricsRawInvalidFormat =>
+      'No valid timestamps found. Use [mm:ss.xx]lyric format.';
+
+  @override
+  String get lyricsEmptyEditorHint =>
+      'No lines yet. Click \"Add line\" or paste in Raw LRC mode.';
+
+  @override
+  String get lyricsSaved => 'Lyrics saved';
+
+  @override
+  String get lyricsImportFailed => 'Failed to import LRC';
+
+  @override
+  String get lyricsTranscribeFailed => 'Lyric recognition failed, please retry';
+
+  @override
+  String get lyricsHintClickToSeek => 'Click any line to seek';
 }

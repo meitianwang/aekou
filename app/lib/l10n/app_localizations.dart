@@ -323,7 +323,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsEdit.
   ///
   /// In zh, this message translates to:
-  /// **'歌词改词'**
+  /// **'编辑'**
   String get lyricsEdit;
 
   /// No description provided for @techSupport.
@@ -1765,6 +1765,156 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'正在播放'**
   String get nowPlaying;
+
+  /// No description provided for @lyricsTranscribing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在离线识别歌词...'**
+  String get lyricsTranscribing;
+
+  /// No description provided for @lyricsImportLrc.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入 LRC'**
+  String get lyricsImportLrc;
+
+  /// No description provided for @lyricsTranscribe.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别歌词'**
+  String get lyricsTranscribe;
+
+  /// No description provided for @lyricsRetranscribe.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新识别'**
+  String get lyricsRetranscribe;
+
+  /// No description provided for @lyricsClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除歌词'**
+  String get lyricsClear;
+
+  /// No description provided for @lyricsSourceAi.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 识别'**
+  String get lyricsSourceAi;
+
+  /// No description provided for @lyricsSourceLrc.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地 LRC'**
+  String get lyricsSourceLrc;
+
+  /// No description provided for @lyricsSourceEdited.
+  ///
+  /// In zh, this message translates to:
+  /// **'已校正'**
+  String get lyricsSourceEdited;
+
+  /// No description provided for @lyricsEditTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑与校正歌词'**
+  String get lyricsEditTitle;
+
+  /// No description provided for @lyricsEditModeLines.
+  ///
+  /// In zh, this message translates to:
+  /// **'逐行校对'**
+  String get lyricsEditModeLines;
+
+  /// No description provided for @lyricsEditModeRaw.
+  ///
+  /// In zh, this message translates to:
+  /// **'LRC 原文'**
+  String get lyricsEditModeRaw;
+
+  /// No description provided for @lyricsAddLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加一行'**
+  String get lyricsAddLine;
+
+  /// No description provided for @lyricsShiftAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'整体偏移'**
+  String get lyricsShiftAll;
+
+  /// No description provided for @lyricsSetCurrentTime.
+  ///
+  /// In zh, this message translates to:
+  /// **'设为当前播放时间'**
+  String get lyricsSetCurrentTime;
+
+  /// No description provided for @lyricsLineTimeBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'提前 0.5 秒'**
+  String get lyricsLineTimeBack;
+
+  /// No description provided for @lyricsLineTimeForward.
+  ///
+  /// In zh, this message translates to:
+  /// **'延后 0.5 秒'**
+  String get lyricsLineTimeForward;
+
+  /// No description provided for @lyricsDeleteLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除此行'**
+  String get lyricsDeleteLine;
+
+  /// No description provided for @lyricsLinePlaceholder.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入歌词内容...'**
+  String get lyricsLinePlaceholder;
+
+  /// No description provided for @lyricsRawPlaceholder.
+  ///
+  /// In zh, this message translates to:
+  /// **'[00:00.00]第一句歌词\n[00:04.20]第二句歌词'**
+  String get lyricsRawPlaceholder;
+
+  /// No description provided for @lyricsRawInvalidFormat.
+  ///
+  /// In zh, this message translates to:
+  /// **'未检测到有效时间轴，请使用 [mm:ss.xx]歌词 格式'**
+  String get lyricsRawInvalidFormat;
+
+  /// No description provided for @lyricsEmptyEditorHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无歌词，点击「添加一行」或切换到「LRC 原文」粘贴'**
+  String get lyricsEmptyEditorHint;
+
+  /// No description provided for @lyricsSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词已保存'**
+  String get lyricsSaved;
+
+  /// No description provided for @lyricsImportFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入 LRC 失败'**
+  String get lyricsImportFailed;
+
+  /// No description provided for @lyricsTranscribeFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词识别失败，请稍后重试'**
+  String get lyricsTranscribeFailed;
+
+  /// No description provided for @lyricsHintClickToSeek.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击任意一句歌词可跳转播放'**
+  String get lyricsHintClickToSeek;
 }
 
 class _AppLocalizationsDelegate

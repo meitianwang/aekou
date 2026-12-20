@@ -21,6 +21,10 @@ class EngineUnavailableException implements Exception {
 /// 在当前 Dart 进程的后台 isolate 中运行 CPython。
 class EmbeddedPython {
   static Future<_Worker>? _workerFuture;
+  static _Worker? _activeWorker;
+
+  /// True while a request is actively running inside the embedded Python worker.
+  static bool get isBusy => _activeWorker?.isBusy ?? false;
 
   /// 将内置于 App bundle 的 `assets/engine/engine.tar.gz` 按 sha256 同步到
   /// `<Aekou>/engine`，使轻量安装包自带最新推理源码，无需等 CDN 下载几十个小文件。
@@ -88,6 +92,7 @@ class EmbeddedPython {
     final future = _workerFuture;
     if (future == null) return;
     _workerFuture = null;
+    _activeWorker = null;
     try {
       final worker = await future;
       if (worker.isBusy) {
@@ -109,11 +114,14 @@ class EmbeddedPython {
     final starting = _Worker.start();
     _workerFuture = starting;
     try {
-      return await starting;
+      final worker = await starting;
+      _activeWorker = worker;
+      return worker;
     } catch (_) {
       // A failed runtime lookup must not poison a later retry after the
       // user installs the offline runtime in Settings.
       _workerFuture = null;
+      _activeWorker = null;
       rethrow;
     }
   }
