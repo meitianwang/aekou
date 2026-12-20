@@ -19,12 +19,21 @@ final RegExp _mediaExtPattern = RegExp(
   caseSensitive: false,
 );
 
+final RegExp _instrumentalSuffixPattern = RegExp(
+  r'\s*[·•]\s*(含伴奏|With instrumental)\s*$',
+  caseSensitive: false,
+);
+
 /// Strips trailing media file extensions (e.g. "呆头鸟-翻唱.mp3" → "呆头鸟-翻唱")
-/// while preserving version numbers or song tags like "(含伴奏)".
+/// and auto-appended "· 含伴奏" suffixes while preserving version numbers or
+/// user filename tags like "(含伴奏)".
 String cleanAudioTitle(String raw) {
   final trimmed = raw.trim();
   if (trimmed.isEmpty) return '';
-  return trimmed.replaceAll(_mediaExtPattern, '').trim();
+  return trimmed
+      .replaceAll(_instrumentalSuffixPattern, '')
+      .replaceAll(_mediaExtPattern, '')
+      .trim();
 }
 
 const String _defaultPlaceholderCoverHex = '#607D8B';

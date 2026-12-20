@@ -139,6 +139,8 @@ void main() {
     test('strips audio/video extensions while preserving tags and versions', () {
       expect(cleanAudioTitle('呆头鸟-翻唱.mp3'), '呆头鸟-翻唱');
       expect(cleanAudioTitle('晴天 (含伴奏).wav'), '晴天 (含伴奏)');
+      expect(cleanAudioTitle('呆头鸟-翻唱.mp3 · 含伴奏'), '呆头鸟-翻唱');
+      expect(cleanAudioTitle('Song · With instrumental'), 'Song');
       expect(cleanAudioTitle('Demo v2.5.flac'), 'Demo v2.5');
       expect(cleanAudioTitle('周深.m4a → 起风了.mp3'), '周深 → 起风了');
 

@@ -404,7 +404,7 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
         id: mergedId,
         timestamp: timestamp,
         sourceName: state.originalTrackName ?? '',
-        targetName: '${state.melodyName ?? ''} · ${_l10n().withInstrumental}',
+        targetName: state.melodyName ?? '',
         diffusionSteps: state.params.diffusionSteps,
         pitchShift: state.params.pitchShift,
         lengthAdjust: state.params.lengthAdjust,
