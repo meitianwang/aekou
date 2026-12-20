@@ -839,9 +839,6 @@ class _InfoLyricsPanelState extends ConsumerState<_InfoLyricsPanel> {
     final creatorText = mixer.abSource == PlaybackSource.ai
         ? tunerName
         : context.l10n.originalSinging;
-    final artistText = mixer.cleanArtist.isNotEmpty
-        ? mixer.cleanArtist
-        : 'Aekou';
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -868,7 +865,7 @@ class _InfoLyricsPanelState extends ConsumerState<_InfoLyricsPanel> {
               const SizedBox(height: 12),
               // Metadata line
               Text(
-                '$creatorText · $artistText',
+                creatorText,
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant.withValues(
                     alpha: 0.8,
