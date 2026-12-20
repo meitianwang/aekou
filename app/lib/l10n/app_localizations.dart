@@ -1915,6 +1915,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'点击任意一句歌词可跳转播放'**
   String get lyricsHintClickToSeek;
+
+  /// No description provided for @tunerNameSectionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'调音用户名称'**
+  String get tunerNameSectionTitle;
+
+  /// No description provided for @tunerNameSectionDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示在播放器歌名下方，留空时默认使用系统用户名。'**
+  String get tunerNameSectionDesc;
+
+  /// No description provided for @tunerNameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入你的名字或昵称'**
+  String get tunerNameHint;
+
+  /// No description provided for @tunerNameSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'用户名称已保存'**
+  String get tunerNameSaved;
 }
 
 class _AppLocalizationsDelegate

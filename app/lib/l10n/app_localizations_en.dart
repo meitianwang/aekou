@@ -982,4 +982,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsHintClickToSeek => 'Click any line to seek';
+
+  @override
+  String get tunerNameSectionTitle => 'Tuner Name';
+
+  @override
+  String get tunerNameSectionDesc =>
+      'Shown beneath the song title in player mode. Defaults to your system username when empty.';
+
+  @override
+  String get tunerNameHint => 'Enter your name or nickname';
+
+  @override
+  String get tunerNameSaved => 'Tuner name saved';
 }

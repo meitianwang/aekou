@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../config/l10n.dart';
 import '../../models/engine_install_notifier.dart';
+import '../../models/user_profile_notifier.dart';
 import '../../services/engine_process.dart';
 import '../../services/providers.dart';
 import '../../widgets/engine_setup_overlay.dart';
@@ -58,6 +59,18 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 32),
           Text(
+            context.l10n.tunerNameSectionTitle,
+            style: theme.textTheme.titleLarge,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            context.l10n.tunerNameSectionDesc,
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          const _TunerNameCard(),
+          const SizedBox(height: 32),
+          Text(
             context.l10n.engineSectionTitle,
             style: theme.textTheme.titleLarge,
           ),
@@ -69,6 +82,91 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           const _EngineResourceCard(),
         ],
+      ),
+    );
+  }
+}
+
+class _TunerNameCard extends ConsumerStatefulWidget {
+  const _TunerNameCard();
+
+  @override
+  ConsumerState<_TunerNameCard> createState() => _TunerNameCardState();
+}
+
+class _TunerNameCardState extends ConsumerState<_TunerNameCard> {
+  late final TextEditingController _controller;
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: ref.read(tunerNameProvider));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    await ref.read(tunerNameProvider.notifier).setName(_controller.text);
+    if (!mounted) return;
+    _controller.text = ref.read(tunerNameProvider);
+    ref.read(appToastProvider.notifier).state = (
+      title: context.l10n.tunerNameSaved,
+      subtitle: '',
+      isSuccess: true,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    ref.listen<String>(tunerNameProvider, (prev, next) {
+      if (_controller.text.trim() != next && !_focusNode.hasFocus) {
+        _controller.text = next;
+      }
+    });
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 540),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _save(),
+                  decoration: InputDecoration(
+                    hintText: context.l10n.tunerNameHint,
+                    isDense: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              FilledButton(
+                onPressed: _save,
+                child: Text(context.l10n.save),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

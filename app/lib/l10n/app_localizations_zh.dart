@@ -958,4 +958,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lyricsHintClickToSeek => '点击任意一句歌词可跳转播放';
+
+  @override
+  String get tunerNameSectionTitle => '调音用户名称';
+
+  @override
+  String get tunerNameSectionDesc => '显示在播放器歌名下方，留空时默认使用系统用户名。';
+
+  @override
+  String get tunerNameHint => '输入你的名字或昵称';
+
+  @override
+  String get tunerNameSaved => '用户名称已保存';
 }

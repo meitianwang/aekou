@@ -442,5 +442,9 @@
   "lyricsSaved": "歌词已保存",
   "lyricsImportFailed": "导入 LRC 失败",
   "lyricsTranscribeFailed": "歌词识别失败，请稍后重试",
-  "lyricsHintClickToSeek": "点击任意一句歌词可跳转播放"
+  "lyricsHintClickToSeek": "点击任意一句歌词可跳转播放",
+  "tunerNameSectionTitle": "调音用户名称",
+  "tunerNameSectionDesc": "显示在播放器歌名下方，留空时默认使用系统用户名。",
+  "tunerNameHint": "输入你的名字或昵称",
+  "tunerNameSaved": "用户名称已保存"
 }

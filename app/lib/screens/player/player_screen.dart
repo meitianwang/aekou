@@ -10,6 +10,7 @@ import '../../config/l10n.dart';
 import '../../models/lyrics_notifier.dart';
 import '../../models/mixer_notifier.dart';
 import '../../models/mixer_state.dart';
+import '../../models/user_profile_notifier.dart';
 import '../../models/works_notifier.dart';
 import '../../services/providers.dart';
 import '../../widgets/works_list_panel.dart';
@@ -834,8 +835,9 @@ class _InfoLyricsPanelState extends ConsumerState<_InfoLyricsPanel> {
             ),
           )
         : '';
-    final modeText = mixer.abSource == PlaybackSource.ai
-        ? context.l10n.aiSinging
+    final tunerName = ref.watch(tunerNameProvider);
+    final creatorText = mixer.abSource == PlaybackSource.ai
+        ? tunerName
         : context.l10n.originalSinging;
     final artistText = mixer.cleanArtist.isNotEmpty
         ? mixer.cleanArtist
@@ -866,7 +868,7 @@ class _InfoLyricsPanelState extends ConsumerState<_InfoLyricsPanel> {
               const SizedBox(height: 12),
               // Metadata line
               Text(
-                '$modeText · $artistText',
+                '$creatorText · $artistText',
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant.withValues(
                     alpha: 0.8,

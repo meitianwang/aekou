@@ -341,5 +341,9 @@
   "lyricsSaved": "Lyrics saved",
   "lyricsImportFailed": "Failed to import LRC",
   "lyricsTranscribeFailed": "Lyric recognition failed, please retry",
-  "lyricsHintClickToSeek": "Click any line to seek"
+  "lyricsHintClickToSeek": "Click any line to seek",
+  "tunerNameSectionTitle": "Tuner Name",
+  "tunerNameSectionDesc": "Shown beneath the song title in player mode. Defaults to your system username when empty.",
+  "tunerNameHint": "Enter your name or nickname",
+  "tunerNameSaved": "Tuner name saved"
 }
