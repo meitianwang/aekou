@@ -2005,6 +2005,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'加入队列 ({count})'**
   String targetQueueCount(int count);
+
+  /// No description provided for @convertQueued.
+  ///
+  /// In zh, this message translates to:
+  /// **'已加入调音队列'**
+  String get convertQueued;
 }
 
 class _AppLocalizationsDelegate

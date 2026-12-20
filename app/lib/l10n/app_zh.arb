@@ -509,5 +509,6 @@
         "type": "int"
       }
     }
-  }
+  },
+  "convertQueued": "已加入调音队列"
 }

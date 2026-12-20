@@ -18,9 +18,17 @@ class EnhanceTaskNotifier extends StateNotifier<EnhanceTaskQueueState> {
   final InferenceApi _api;
   final Ref? _ref;
   int _seq = 0;
+  Future<void> _serialLock = Future.value();
 
   EnhanceTaskNotifier(this._api, [this._ref])
       : super(const EnhanceTaskQueueState());
+
+  /// 跨模块串行执行入口，确保同一时刻只有一个推理/分离任务占用本地引擎。
+  Future<T> runSerialized<T>(Future<T> Function() action) {
+    final result = _serialLock.then((_) => action());
+    _serialLock = result.then((_) {}, onError: (_) {});
+    return result;
+  }
 
   String _nextId() =>
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}_${_seq++}';

@@ -110,10 +110,7 @@ class ConvertState {
   });
 
   bool get canConvert =>
-      originalTrackPath != null &&
-      melodyPath != null &&
-      status != ConvertStatus.converting &&
-      status != ConvertStatus.separating;
+      originalTrackPath != null && melodyPath != null;
 
   ConvertState copyWith({
     ConvertStatus? status,

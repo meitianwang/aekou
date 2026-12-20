@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../../config/l10n.dart';
 import '../../models/convert_state.dart';
 import '../../models/convert_notifier.dart';
+import '../../services/providers.dart';
 import '../history/history_screen.dart';
 import 'input_section.dart';
 
 /// Studio screen — the conversion workflow.
-/// Users come here to create new voice conversions.
-/// After conversion completes, navigates back to the player page.
+/// Users come here to enqueue voice conversions into the processing queue.
 class StudioScreen extends ConsumerStatefulWidget {
   const StudioScreen({super.key});
 
@@ -25,17 +24,6 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
     final state = ref.watch(convertProvider);
     final notifier = ref.read(convertProvider.notifier);
     final theme = Theme.of(context);
-    final isBusy = state.status == ConvertStatus.converting ||
-        state.status == ConvertStatus.separating;
-
-    // Navigate to player when conversion finishes while Studio is visible
-    ref.listen(convertProvider, (prev, next) {
-      if (prev?.status != ConvertStatus.done && next.status == ConvertStatus.done) {
-        if (context.mounted) {
-          context.go('/player');
-        }
-      }
-    });
 
     return Scaffold(
       body: Column(
@@ -88,8 +76,8 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
           Expanded(
             child: Container(
               color: theme.colorScheme.surfaceContainerLowest,
-              child: _tabIndex == 0 
-                  ? _buildTuningView(context, state, notifier, isBusy, theme)
+              child: _tabIndex == 0
+                  ? _buildTuningView(context, state, notifier, theme)
                   : const HistoryView(showHeader: false),
             ),
           ),
@@ -98,7 +86,12 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
     );
   }
 
-  Widget _buildTuningView(BuildContext context, ConvertState state, ConvertNotifier notifier, bool isBusy, ThemeData theme) {
+  Widget _buildTuningView(
+    BuildContext context,
+    ConvertState state,
+    ConvertNotifier notifier,
+    ThemeData theme,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -140,21 +133,6 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Progress
-                  if (isBusy) ...[
-                    LinearProgressIndicator(
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      state.progressMessage, 
-                      textAlign: TextAlign.center, 
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
                   // Error
                   if (state.errorMessage != null) ...[
                     Container(
@@ -169,7 +147,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              state.errorMessage!, 
+                              state.errorMessage!,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onErrorContainer,
                               ),
@@ -180,14 +158,23 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                     ),
                     const SizedBox(height: 16),
                   ],
-                  // Convert button
+                  // Enqueue conversion button (never locked while tasks run in queue)
                   FilledButton.icon(
-                    onPressed: state.canConvert ? () => notifier.startConvert() : null,
-                    icon: Icon(isBusy ? Icons.hourglass_top : Icons.auto_awesome),
+                    onPressed: state.canConvert
+                        ? () {
+                            final taskName = notifier.enqueueConvert();
+                            if (taskName != null) {
+                              ref.read(appToastProvider.notifier).state = (
+                                title: context.l10n.convertQueued,
+                                subtitle: taskName,
+                                isSuccess: true,
+                              );
+                            }
+                          }
+                        : null,
+                    icon: const Icon(Icons.auto_awesome),
                     label: Text(
-                      isBusy
-                          ? (state.status == ConvertStatus.separating ? context.l10n.separating : context.l10n.converting)
-                          : context.l10n.convert,
+                      context.l10n.convert,
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,

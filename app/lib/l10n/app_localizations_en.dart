@@ -1043,4 +1043,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String targetQueueCount(int count) {
     return 'Queue ($count)';
   }
+
+  @override
+  String get convertQueued => 'Added to tuning queue';
 }

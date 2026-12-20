@@ -408,5 +408,6 @@
         "type": "int"
       }
     }
-  }
+  },
+  "convertQueued": "Added to tuning queue"
 }

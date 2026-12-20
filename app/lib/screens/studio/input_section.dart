@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/l10n.dart';
-import '../../models/convert_state.dart';
 import '../../models/convert_notifier.dart';
 import '../../models/timbre_library_notifier.dart';
 import '../../models/target_library_notifier.dart';
@@ -61,9 +60,6 @@ class InputSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(convertProvider);
     final notifier = ref.read(convertProvider.notifier);
-    final isBusy =
-        state.status == ConvertStatus.converting ||
-        state.status == ConvertStatus.separating;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -81,15 +77,11 @@ class InputSection extends ConsumerWidget {
                   }
                 },
                 onClear: () => notifier.clearOriginalTrack(),
-                onFromLibrary: isBusy
-                    ? null
-                    : () => _pickFromLibrary(context, ref),
+                onFromLibrary: () => _pickFromLibrary(context, ref),
                 enhancementEnabled: state.sepSettings.sourceEnabled,
-                onEnhancementChanged: !isBusy
-                    ? (v) => notifier.updateSepSettings(
-                        state.sepSettings.copyWith(sourceEnabled: v),
-                      )
-                    : null,
+                onEnhancementChanged: (v) => notifier.updateSepSettings(
+                  state.sepSettings.copyWith(sourceEnabled: v),
+                ),
               ),
             ),
             const SizedBox(width: 16),
@@ -104,18 +96,12 @@ class InputSection extends ConsumerWidget {
                   }
                 },
                 onClear: () => notifier.clearMelody(),
-                onFromTargets: isBusy
-                    ? null
-                    : () => _pickFromTargets(context, ref),
-                onFromDouyin: isBusy
-                    ? null
-                    : () => _pickFromDouyin(context, ref),
+                onFromTargets: () => _pickFromTargets(context, ref),
+                onFromDouyin: () => _pickFromDouyin(context, ref),
                 enhancementEnabled: state.sepSettings.targetEnabled,
-                onEnhancementChanged: !isBusy
-                    ? (v) => notifier.updateSepSettings(
-                        state.sepSettings.copyWith(targetEnabled: v),
-                      )
-                    : null,
+                onEnhancementChanged: (v) => notifier.updateSepSettings(
+                  state.sepSettings.copyWith(targetEnabled: v),
+                ),
               ),
             ),
           ],
@@ -124,7 +110,6 @@ class InputSection extends ConsumerWidget {
         ParameterPanel(
           params: state.params,
           onChanged: notifier.updateParams,
-          enabled: !isBusy,
         ),
         if (state.targetInstrumentalPath != null ||
             state.sepSettings.targetEnabled) ...[
@@ -132,9 +117,7 @@ class InputSection extends ConsumerWidget {
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: state.mergeWithInstrumental,
-            onChanged: isBusy
-                ? null
-                : (value) => notifier.setMergeInstrumental(value ?? false),
+            onChanged: (value) => notifier.setMergeInstrumental(value ?? false),
             title: Text(context.l10n.mergeInstrumental),
             subtitle: Text(
               context.l10n.mergeInstrumentalHint,

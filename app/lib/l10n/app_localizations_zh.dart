@@ -1017,4 +1017,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String targetQueueCount(int count) {
     return '加入队列 ($count)';
   }
+
+  @override
+  String get convertQueued => '已加入调音队列';
 }

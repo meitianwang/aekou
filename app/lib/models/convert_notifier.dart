@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,6 +37,34 @@ class _SeparationResult {
   _SeparationResult(this.vocalsPath, this.allStemPaths);
 }
 
+class _ConvertJob {
+  final String? taskId;
+  final String taskName;
+  final String originalTrackPath;
+  final String originalTrackName;
+  final String melodyPath;
+  final String melodyName;
+  final ConvertParams params;
+  final SepSettings sepSettings;
+  final bool mergeWithInstrumental;
+  final String? targetInstrumentalPath;
+  final Completer<void>? completer;
+
+  const _ConvertJob({
+    this.taskId,
+    required this.taskName,
+    required this.originalTrackPath,
+    required this.originalTrackName,
+    required this.melodyPath,
+    required this.melodyName,
+    required this.params,
+    required this.sepSettings,
+    required this.mergeWithInstrumental,
+    this.targetInstrumentalPath,
+    this.completer,
+  });
+}
+
 class ConvertNotifier extends StateNotifier<ConvertState> {
   final InferenceApi _api;
   final HistoryDB _historyDb;
@@ -48,7 +77,9 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
   final void Function(ConvertState)? _onResultReady;
   final EnhanceTaskNotifier? _taskQueue;
   final Directory? _outputsDir;
-  String? _activeTaskId;
+  final List<_ConvertJob> _jobQueue = [];
+  bool _drainingQueue = false;
+  int _seq = 0;
   _SepCacheEntry? _sourceSepCache;
   _SepCacheEntry? _targetSepCache;
 
@@ -70,16 +101,18 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
         super(const ConvertState());
 
   void _updateProgress(
+    String? taskId,
     String message, {
     ConvertStatus? status,
     int? chunksReceived,
   }) {
-    state = state.copyWith(
-      status: status,
-      chunksReceived: chunksReceived,
-      progressMessage: message,
-    );
-    final taskId = _activeTaskId;
+    if (mounted) {
+      state = state.copyWith(
+        status: status,
+        chunksReceived: chunksReceived,
+        progressMessage: message,
+      );
+    }
     if (taskId != null && message.isNotEmpty) {
       _taskQueue?.updateTaskProgress(taskId, message);
     }
@@ -95,6 +128,7 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
       clearSourceVocals: true,
       clearResult: true,
       clearMergedResult: true,
+      clearError: true,
     );
   }
 
@@ -115,6 +149,7 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
       clearTargetVocals: true,
       clearResult: true,
       clearMergedResult: true,
+      clearError: true,
       mergeWithInstrumental:
           instrumentalPath == null ? false : null,
     );
@@ -149,110 +184,245 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
     );
   }
 
-  Future<void> startConvert() async {
-    if (!state.canConvert) return;
-
-    final initialProgress = _l10n().targetPreparing;
+  String _buildTaskName() {
     final sourceLabel = (state.originalTrackName ?? '').trim();
     final targetLabel = (state.melodyName ?? '').trim();
-    final taskName = (sourceLabel.isNotEmpty && targetLabel.isNotEmpty)
-        ? '$sourceLabel → $targetLabel'
-        : (targetLabel.isNotEmpty
-            ? targetLabel
-            : (sourceLabel.isNotEmpty ? sourceLabel : _l10n().tuning));
-    final taskId = _taskQueue?.startExternalTask(
-      name: taskName,
-      kind: EnhanceTaskKind.voiceConvert,
-      progressMessage: initialProgress,
-    );
-    _activeTaskId = taskId;
+    if (sourceLabel.isNotEmpty && targetLabel.isNotEmpty) {
+      return '$sourceLabel → $targetLabel';
+    }
+    if (targetLabel.isNotEmpty) return targetLabel;
+    if (sourceLabel.isNotEmpty) return sourceLabel;
+    return _l10n().tuning;
+  }
 
-    state = state.copyWith(
-      status: ConvertStatus.separating,
-      chunksReceived: 0,
-      clearResult: true,
-      clearError: true,
-      clearSourceVocals: true,
-      clearTargetVocals: true,
-      clearMergedResult: true,
-      progressMessage: initialProgress,
+  /// 将当前选中的音轨与参数快照立即加入后台处理队列，不锁定调音页。
+  String? enqueueConvert({bool autoOpenPanel = true}) {
+    if (!state.canConvert) return null;
+    final taskName = _buildTaskName();
+    final taskId = _taskQueue?.enqueueExternalTasks([
+      (
+        name: taskName,
+        kind: EnhanceTaskKind.voiceConvert,
+        autoOpenPanel: autoOpenPanel,
+      ),
+    ]).single;
+
+    final job = _ConvertJob(
+      taskId: taskId,
+      taskName: taskName,
+      originalTrackPath: state.originalTrackPath!,
+      originalTrackName: state.originalTrackName ?? '',
+      melodyPath: state.melodyPath!,
+      melodyName: state.melodyName ?? '',
+      params: state.params,
+      sepSettings: state.sepSettings,
+      mergeWithInstrumental: state.mergeWithInstrumental,
+      targetInstrumentalPath: state.targetInstrumentalPath,
     );
+    _jobQueue.add(job);
+    state = state.copyWith(clearError: true);
+    _drainQueue();
+    return taskName;
+  }
+
+  /// 兼容入口：入队并等待该次转换完成。
+  Future<void> startConvert() async {
+    if (!state.canConvert) return;
+    final completer = Completer<void>();
+    final taskName = _buildTaskName();
+    final taskId = _taskQueue?.enqueueExternalTasks([
+      (
+        name: taskName,
+        kind: EnhanceTaskKind.voiceConvert,
+        autoOpenPanel: false,
+      ),
+    ]).single;
+
+    final job = _ConvertJob(
+      taskId: taskId,
+      taskName: taskName,
+      originalTrackPath: state.originalTrackPath!,
+      originalTrackName: state.originalTrackName ?? '',
+      melodyPath: state.melodyPath!,
+      melodyName: state.melodyName ?? '',
+      params: state.params,
+      sepSettings: state.sepSettings,
+      mergeWithInstrumental: state.mergeWithInstrumental,
+      targetInstrumentalPath: state.targetInstrumentalPath,
+      completer: completer,
+    );
+    _jobQueue.add(job);
+    state = state.copyWith(clearError: true);
+    _drainQueue();
+    return completer.future;
+  }
+
+  void _drainQueue() {
+    if (_drainingQueue) return;
+    _drainingQueue = true;
+    unawaited(() async {
+      try {
+        while (_jobQueue.isNotEmpty && mounted) {
+          final job = _jobQueue.removeAt(0);
+          Future<void> execute() => _runJob(job);
+          final taskQueue = _taskQueue;
+          if (taskQueue != null) {
+            await taskQueue.runSerialized(execute);
+          } else {
+            await execute();
+          }
+        }
+      } finally {
+        _drainingQueue = false;
+      }
+    }());
+  }
+
+  Future<void> _runJob(_ConvertJob job) async {
+    final initialProgress = _l10n().targetPreparing;
+    final taskId = job.taskId;
+    if (taskId != null) {
+      _taskQueue?.startPendingTask(taskId, progressMessage: initialProgress);
+    }
+    if (mounted) {
+      state = state.copyWith(
+        status: ConvertStatus.separating,
+        chunksReceived: 0,
+        clearResult: true,
+        clearError: true,
+        clearSourceVocals: true,
+        clearTargetVocals: true,
+        clearMergedResult: true,
+        progressMessage: initialProgress,
+      );
+    }
 
     try {
       // Step 1 & 2: Separate source and target if enabled
-      final paths = await _runSeparationPhase();
+      final sepPhase = await _runSeparationPhase(job);
 
       // Step 3: Convert
-      await _runConversionPhase(paths.$1, paths.$2);
+      final result = await _runConversionPhase(
+        job,
+        sepPhase.originalPath,
+        sepPhase.melodyPath,
+        sepPhase.targetStemPaths,
+      );
 
-      if (state.status == ConvertStatus.done) {
+      if (result.errorMessage != null) {
+        if (mounted) {
+          state = state.copyWith(
+            status: ConvertStatus.error,
+            errorMessage: result.errorMessage,
+            progressMessage: '',
+          );
+        }
+        if (taskId != null) {
+          _taskQueue?.failExternalTask(taskId, result.errorMessage);
+        }
+      } else {
+        if (mounted) {
+          state = state.copyWith(
+            status: ConvertStatus.done,
+            resultFilePath: result.filePath,
+            mergedFilePath: result.mergedPath,
+            progressMessage: '',
+          );
+        }
         if (taskId != null) _taskQueue?.completeExternalTask(taskId);
         _onConversionCompleted?.call();
-        _onResultReady?.call(state);
-      } else if (state.status == ConvertStatus.error) {
-        if (taskId != null) {
-          _taskQueue?.failExternalTask(taskId, state.errorMessage);
-        }
+        _onResultReady?.call(
+          ConvertState(
+            status: ConvertStatus.done,
+            originalTrackPath: job.originalTrackPath,
+            originalTrackName: job.originalTrackName,
+            melodyPath: job.melodyPath,
+            melodyName: job.melodyName,
+            params: job.params,
+            sepSettings: job.sepSettings,
+            resultFilePath: result.filePath,
+            mergedFilePath: result.mergedPath,
+          ),
+        );
       }
     } on EngineUnavailableException {
       _onEngineUnavailable?.call();
       final errMsg = _l10n().errModelMissing;
-      state = state.copyWith(
-        status: ConvertStatus.error,
-        errorMessage: errMsg,
-        progressMessage: '',
-      );
+      if (mounted) {
+        state = state.copyWith(
+          status: ConvertStatus.error,
+          errorMessage: errMsg,
+          progressMessage: '',
+        );
+      }
       if (taskId != null) _taskQueue?.failExternalTask(taskId, errMsg);
     } catch (e) {
       final errMsg = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
-      state = state.copyWith(
-        status: ConvertStatus.error,
-        errorMessage: errMsg,
-        progressMessage: '',
-      );
+      if (mounted) {
+        state = state.copyWith(
+          status: ConvertStatus.error,
+          errorMessage: errMsg,
+          progressMessage: '',
+        );
+      }
       if (taskId != null) _taskQueue?.failExternalTask(taskId, errMsg);
     } finally {
-      if (_activeTaskId == taskId) {
-        _activeTaskId = null;
-      }
+      job.completer?.complete();
     }
   }
 
   /// Run vocal separation for source and/or target, returning actual paths.
-  Future<(String, String)> _runSeparationPhase() async {
-    final sep = state.sepSettings;
-    var actualOriginalTrackPath = state.originalTrackPath!;
-    var actualMelodyPath = state.melodyPath!;
+  Future<({
+    String originalPath,
+    String melodyPath,
+    Map<String, String>? targetStemPaths,
+  })> _runSeparationPhase(_ConvertJob job) async {
+    final sep = job.sepSettings;
+    var actualOriginalTrackPath = job.originalTrackPath;
+    var actualMelodyPath = job.melodyPath;
+    Map<String, String>? targetStemPaths;
 
     if (sep.sourceEnabled) {
       final result = await _ensureSeparated(
-        state.originalTrackPath!, sep, 'source',
+        job.taskId,
+        job.originalTrackPath, sep, 'source',
         _sourceSepCache, _l10n().progressSeparatingSource,
       );
       actualOriginalTrackPath = result.$1;
       _sourceSepCache = result.$2;
-      state = state.copyWith(
-        sourceStemPaths: result.$2.allStemPaths,
-      );
+      if (mounted) {
+        state = state.copyWith(
+          sourceStemPaths: result.$2.allStemPaths,
+        );
+      }
     }
 
     if (sep.targetEnabled) {
       final result = await _ensureSeparated(
-        state.melodyPath!, sep, 'target',
+        job.taskId,
+        job.melodyPath, sep, 'target',
         _targetSepCache, _l10n().progressSeparatingTarget,
       );
       actualMelodyPath = result.$1;
       _targetSepCache = result.$2;
-      state = state.copyWith(
-        targetStemPaths: result.$2.allStemPaths,
-      );
+      targetStemPaths = result.$2.allStemPaths;
+      if (mounted) {
+        state = state.copyWith(
+          targetStemPaths: targetStemPaths,
+        );
+      }
     }
 
-    return (actualOriginalTrackPath, actualMelodyPath);
+    return (
+      originalPath: actualOriginalTrackPath,
+      melodyPath: actualMelodyPath,
+      targetStemPaths: targetStemPaths,
+    );
   }
 
   /// Ensure a track is separated, using cache if available.
   Future<(String, _SepCacheEntry)> _ensureSeparated(
+    String? taskId,
     String audioPath,
     SepSettings sep,
     String label,
@@ -264,8 +434,14 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
       return (cache!.vocalsPath, cache);
     }
 
-    _updateProgress(progressMsg);
-    final result = await _separateAudio(audioPath, sep.model, sep.postprocess, label);
+    _updateProgress(taskId, progressMsg);
+    final result = await _separateAudio(
+      taskId,
+      audioPath,
+      sep.model,
+      sep.postprocess,
+      label,
+    );
     final entry = _SepCacheEntry(
       key: cacheKey,
       vocalsPath: result.vocalsPath,
@@ -275,66 +451,87 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
   }
 
   /// Run voice conversion and handle stream events.
-  Future<void> _runConversionPhase(String originalPath, String melodyPath) async {
+  Future<({String? filePath, String? mergedPath, String? errorMessage})>
+      _runConversionPhase(
+    _ConvertJob job,
+    String originalPath,
+    String melodyPath,
+    Map<String, String>? targetStemPaths,
+  ) async {
     _updateProgress(
+      job.taskId,
       _l10n().progressStartingConversion,
       status: ConvertStatus.converting,
     );
 
+    var chunksReceived = 0;
+    ({String filePath, String? mergedPath})? saved;
+
     await for (final event in _api.convert(
       originalTrackPath: originalPath,
       melodyPath: melodyPath,
-      diffusionSteps: state.params.diffusionSteps,
-      lengthAdjust: state.params.effectiveLengthAdjust,
-      inferenceCfgRate: state.params.inferenceCfgRate,
-      autoF0Adjust: state.params.autoF0Adjust,
-      pitchShift: state.params.pitchShift,
+      diffusionSteps: job.params.diffusionSteps,
+      lengthAdjust: job.params.effectiveLengthAdjust,
+      inferenceCfgRate: job.params.inferenceCfgRate,
+      autoF0Adjust: job.params.autoF0Adjust,
+      pitchShift: job.params.pitchShift,
     )) {
       final type = event['type'] as String?;
       switch (type) {
         case 'progress':
-          if (state.chunksReceived == 0) {
+          if (chunksReceived == 0) {
             _updateProgress(
+              job.taskId,
               sseProgressText(_l10n(), event['code'] as String?) ??
                   _l10n().converting,
             );
           }
         case 'chunk':
-          final nextCount = state.chunksReceived + 1;
+          chunksReceived++;
           _updateProgress(
-            _l10n().progressConvertingChunks(nextCount),
-            chunksReceived: nextCount,
+            job.taskId,
+            _l10n().progressConvertingChunks(chunksReceived),
+            chunksReceived: chunksReceived,
           );
         case 'done':
-          await _saveConversionResult(event);
+          saved = await _saveConversionResult(job, event, targetStemPaths);
         case 'error':
           final code = event['code'] as String?;
           if (code == 'model_missing') {
             _onEngineUnavailable?.call();
           }
-          state = state.copyWith(
-            status: ConvertStatus.error,
+          return (
+            filePath: null,
+            mergedPath: null,
             errorMessage: sseErrorText(_l10n(), code) ??
                 event['message'] as String? ??
                 _l10n().conversionFailed,
-            progressMessage: '',
           );
-          return;
       }
     }
 
-    if (state.status == ConvertStatus.converting) {
-      state = state.copyWith(
-        status: ConvertStatus.error,
+    if (saved == null) {
+      return (
+        filePath: null,
+        mergedPath: null,
         errorMessage: _l10n().streamEndedUnexpectedly,
-        progressMessage: '',
       );
     }
+
+    return (
+      filePath: saved.filePath,
+      mergedPath: saved.mergedPath,
+      errorMessage: null,
+    );
   }
 
   /// Save conversion result to file and history database.
   /// v3 引擎路径交付（event['path']）零拷贝；v2 回退 base64 解码落盘。
-  Future<void> _saveConversionResult(Map<String, dynamic> event) async {
+  Future<({String filePath, String? mergedPath})> _saveConversionResult(
+    _ConvertJob job,
+    Map<String, dynamic> event,
+    Map<String, String>? targetStemPaths,
+  ) async {
     final deliveredPath = event['path'] as String?;
 
     String filePath;
@@ -350,24 +547,25 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
       filePath = await _saveWav(wavBytes);
     }
 
-    final instrumentalSource = state.targetInstrumentalPath ??
-        (state.sepSettings.targetEnabled
-            ? _findTargetInstrumentalPath(state.targetStemPaths)
+    final instrumentalSource = job.targetInstrumentalPath ??
+        (job.sepSettings.targetEnabled
+            ? _findTargetInstrumentalPath(targetStemPaths)
             : null);
 
     String? mergedPath;
-    if (state.mergeWithInstrumental && instrumentalSource != null) {
-      _updateProgress(_l10n().progressMixingInstrumental);
+    if (job.mergeWithInstrumental && instrumentalSource != null) {
+      _updateProgress(job.taskId, _l10n().progressMixingInstrumental);
       mergedPath = await AudioMixer.mix(
         vocalsPath: filePath,
         instrumentalPath: instrumentalSource,
-        speed: state.params.lengthAdjust,
+        speed: job.params.lengthAdjust,
         outputDirectory: _outputsDir,
       );
     }
 
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final histId = timestamp.toRadixString(36);
+    final histId =
+        '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}_${_seq++}';
     String? instrumentalPath;
     if (instrumentalSource != null) {
       instrumentalPath = await _historyDb.saveInstrumental(
@@ -379,12 +577,12 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
     final item = HistoryItem(
       id: histId,
       timestamp: timestamp,
-      sourceName: state.originalTrackName ?? '',
-      targetName: state.melodyName ?? '',
-      diffusionSteps: state.params.diffusionSteps,
-      pitchShift: state.params.pitchShift,
-      lengthAdjust: state.params.lengthAdjust,
-      inferenceCfgRate: state.params.inferenceCfgRate,
+      sourceName: job.originalTrackName,
+      targetName: job.melodyName,
+      diffusionSteps: job.params.diffusionSteps,
+      pitchShift: job.params.pitchShift,
+      lengthAdjust: job.params.lengthAdjust,
+      inferenceCfgRate: job.params.inferenceCfgRate,
       instrumentalPath: instrumentalPath,
     );
     if (wavBytes != null) {
@@ -403,12 +601,12 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
       final mergedItem = HistoryItem(
         id: mergedId,
         timestamp: timestamp,
-        sourceName: state.originalTrackName ?? '',
-        targetName: state.melodyName ?? '',
-        diffusionSteps: state.params.diffusionSteps,
-        pitchShift: state.params.pitchShift,
-        lengthAdjust: state.params.lengthAdjust,
-        inferenceCfgRate: state.params.inferenceCfgRate,
+        sourceName: job.originalTrackName,
+        targetName: job.melodyName,
+        diffusionSteps: job.params.diffusionSteps,
+        pitchShift: job.params.pitchShift,
+        lengthAdjust: job.params.lengthAdjust,
+        inferenceCfgRate: job.params.inferenceCfgRate,
         instrumentalPath: mergedInstrumental,
       );
       await _historyDb.addItemFromFile(mergedItem, mergedPath);
@@ -420,12 +618,7 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
       );
     }
 
-    state = state.copyWith(
-      status: ConvertStatus.done,
-      resultFilePath: filePath,
-      mergedFilePath: mergedPath,
-      progressMessage: '',
-    );
+    return (filePath: filePath, mergedPath: mergedPath);
   }
 
   /// 转换结果同时写入本地作品库，保证“我的作品”无需手动发布也能看到。
@@ -471,8 +664,8 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
   /// 同卷 rename 零拷贝；跨卷回退 copy+delete。
   Future<String> _moveToOutputs(String srcPath) async {
     final outputDir = await _resolveOutputsDir();
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final destPath = p.join(outputDir.path, 'aekou_$timestamp.wav');
+    final timestamp = DateTime.now().microsecondsSinceEpoch;
+    final destPath = p.join(outputDir.path, 'aekou_${timestamp}_${_seq++}.wav');
     try {
       await File(srcPath).rename(destPath);
     } on FileSystemException {
@@ -487,7 +680,11 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
   /// 立即落盘 —— 两条链路最终都只持有文件路径。
   /// [label] is used to create unique filenames (e.g. 'source', 'target').
   Future<_SeparationResult> _separateAudio(
-    String audioPath, String model, String postprocess, String label,
+    String? taskId,
+    String audioPath,
+    String model,
+    String postprocess,
+    String label,
   ) async {
     String? vocalsStem;
     final deliveredPaths = <String, String>{}; // stemName -> 交付路径（v3）
@@ -507,6 +704,7 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
               ? _l10n().progressSeparatingSource
               : _l10n().progressSeparatingTarget;
           _updateProgress(
+            taskId,
             code == 'separating'
                 ? stageFallback
                 : (sseProgressText(_l10n(), code) ?? stageFallback),
@@ -600,8 +798,8 @@ class ConvertNotifier extends StateNotifier<ConvertState> {
 
   Future<String> _saveWav(List<int> wavBytes) async {
     final outputDir = await _resolveOutputsDir();
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final filePath = p.join(outputDir.path, 'aekou_$timestamp.wav');
+    final timestamp = DateTime.now().microsecondsSinceEpoch;
+    final filePath = p.join(outputDir.path, 'aekou_${timestamp}_${_seq++}.wav');
     await File(filePath).writeAsBytes(wavBytes);
     return filePath;
   }

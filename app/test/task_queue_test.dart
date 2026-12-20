@@ -13,6 +13,7 @@ import 'package:aekou_app/services/inference_api.dart';
 import 'package:aekou_app/services/portal_api.dart';
 import 'package:aekou_app/services/providers.dart';
 import 'package:aekou_app/services/target_db.dart';
+import 'package:aekou_app/screens/studio/studio_screen.dart';
 import 'package:aekou_app/screens/targets/target_library_screen.dart';
 import 'package:aekou_app/widgets/enhance_task_panel.dart';
 import 'package:flutter/material.dart';
@@ -541,6 +542,292 @@ void main() {
       );
     },
   );
+
+  test(
+    'ConvertNotifier.enqueueConvert snapshots params, runs sequentially, and isolates failures',
+    () async {
+      final root =
+          await Directory.systemTemp.createTemp('aekou-conv-batch-');
+      try {
+        final timbreA = File('${root.path}/timbre_a.wav')
+          ..writeAsBytesSync(_buildSilentWav());
+        final timbreB = File('${root.path}/timbre_b.wav')
+          ..writeAsBytesSync(_buildSilentWav());
+        final melodyA = File('${root.path}/melody_a.wav')
+          ..writeAsBytesSync(_buildSilentWav());
+        final melodyB = File('${root.path}/melody_b.wav')
+          ..writeAsBytesSync(_buildSilentWav());
+
+        final gateA = Completer<void>();
+        final gateB = Completer<void>();
+        var activeCount = 0;
+        var maxConcurrent = 0;
+
+        final fakeApi = _StagedInferenceApi(
+          root,
+          convertGatesByMelody: {melodyA.path: gateA, melodyB.path: gateB},
+          failConvertMelodies: {melodyA.path},
+          onConvertStart: () {
+            activeCount++;
+            if (activeCount > maxConcurrent) maxConcurrent = activeCount;
+          },
+          onConvertEnd: () => activeCount--,
+        );
+        final taskQueue = EnhanceTaskNotifier(fakeApi);
+        final historyDb = HistoryDB.forTesting(Directory('${root.path}/hist'));
+        final portalApi = PortalApi(
+          directory: Directory('${root.path}/works'),
+          durationReader: (_) async => 1,
+        );
+        final notifier = ConvertNotifier(
+          fakeApi,
+          historyDb,
+          portalApi,
+          () => lookupAppLocalizations(const Locale('zh')),
+          taskQueue: taskQueue,
+          outputsDirectory: Directory('${root.path}/outputs'),
+        );
+
+        // Enqueue song A with pitch -1, speed 1.0
+        notifier.setOriginalTrack(timbreA.path, '爱情转移');
+        notifier.setMelody(melodyA.path, '鸳鸯戏');
+        notifier.updateParams(
+          notifier.state.params.copyWith(pitchShift: -1, lengthAdjust: 1.0),
+        );
+        final nameA = notifier.enqueueConvert();
+        expect(nameA, '爱情转移 → 鸳鸯戏');
+        expect(notifier.state.canConvert, isTrue);
+
+        // Immediately switch to song B with pitch +2, speed 1.25 while A runs
+        notifier.setOriginalTrack(timbreB.path, '十年');
+        notifier.setMelody(melodyB.path, '晴天');
+        notifier.updateParams(
+          notifier.state.params.copyWith(pitchShift: 2, lengthAdjust: 1.25),
+        );
+        final nameB = notifier.enqueueConvert();
+        expect(nameB, '十年 → 晴天');
+
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        // A running, B pending; switching state did not block or corrupt A.
+        expect(taskQueue.state.activeCount, 2);
+        EnhanceTask taskByName(String name) =>
+            taskQueue.state.tasks.firstWhere((t) => t.name == name);
+        expect(taskByName('爱情转移 → 鸳鸯戏').status, EnhanceTaskStatus.running);
+        expect(taskByName('十年 → 晴天').status, EnhanceTaskStatus.pending);
+
+        gateA.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+
+        expect(taskByName('爱情转移 → 鸳鸯戏').status, EnhanceTaskStatus.failed);
+        expect(taskByName('十年 → 晴天').status, EnhanceTaskStatus.running);
+
+        gateB.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+
+        expect(taskQueue.state.activeCount, 0);
+        expect(taskByName('爱情转移 → 鸳鸯戏').status, EnhanceTaskStatus.failed);
+        expect(taskByName('十年 → 晴天').status, EnhanceTaskStatus.done);
+        expect(maxConcurrent, 1);
+
+        expect(fakeApi.recordedConverts.length, 2);
+        expect(fakeApi.recordedConverts[0].originalPath, timbreA.path);
+        expect(fakeApi.recordedConverts[0].melodyPath, melodyA.path);
+        expect(fakeApi.recordedConverts[0].pitchShift, -1);
+        expect(fakeApi.recordedConverts[0].lengthAdjust, closeTo(1.0, 1e-9));
+
+        expect(fakeApi.recordedConverts[1].originalPath, timbreB.path);
+        expect(fakeApi.recordedConverts[1].melodyPath, melodyB.path);
+        expect(fakeApi.recordedConverts[1].pitchShift, 2);
+        expect(fakeApi.recordedConverts[1].lengthAdjust, closeTo(0.8, 1e-9));
+
+        final works = await portalApi.fetchWorks();
+        expect(works.length, 1);
+        expect(works.single['title'], '十年 → 晴天');
+      } finally {
+        if (await root.exists()) {
+          await root.delete(recursive: true);
+        }
+      }
+    },
+  );
+
+  test(
+    'Target separation and Studio conversion serialize through shared queue lock',
+    () async {
+      final root =
+          await Directory.systemTemp.createTemp('aekou-shared-queue-');
+      try {
+        final songFile = File('${root.path}/song.wav')
+          ..writeAsBytesSync(_buildSilentWav());
+        final timbreFile = File('${root.path}/timbre.wav')
+          ..writeAsBytesSync(_buildSilentWav());
+        final melodyFile = File('${root.path}/melody.wav')
+          ..writeAsBytesSync(_buildSilentWav());
+
+        final sepGate = Completer<void>();
+        final convGate = Completer<void>();
+        var activeEngineOps = 0;
+        var maxActiveEngineOps = 0;
+
+        final fakeApi = _StagedInferenceApi(
+          root,
+          separateGate: sepGate,
+          convertGate: convGate,
+          onSeparateStart: (_) {
+            activeEngineOps++;
+            if (activeEngineOps > maxActiveEngineOps) {
+              maxActiveEngineOps = activeEngineOps;
+            }
+          },
+          onSeparateEnd: (_) => activeEngineOps--,
+          onConvertStart: () {
+            activeEngineOps++;
+            if (activeEngineOps > maxActiveEngineOps) {
+              maxActiveEngineOps = activeEngineOps;
+            }
+          },
+          onConvertEnd: () => activeEngineOps--,
+        );
+        final targetDb = TargetDB.forTesting(Directory('${root.path}/targets'));
+        final historyDb = HistoryDB.forTesting(Directory('${root.path}/hist'));
+        final portalApi = PortalApi(
+          directory: Directory('${root.path}/works'),
+          durationReader: (_) async => 1,
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            inferenceApiProvider.overrideWithValue(fakeApi),
+            targetDbProvider.overrideWithValue(targetDb),
+            historyDbProvider.overrideWithValue(historyDb),
+            portalApiProvider.overrideWithValue(portalApi),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(targetLibraryProvider.notifier).enqueueSeparations([
+          TargetUploadEntry(name: '目标A', filePath: songFile.path),
+        ]);
+        final convNotifier = container.read(convertProvider.notifier);
+        convNotifier.setOriginalTrack(timbreFile.path, '音色A');
+        convNotifier.setMelody(melodyFile.path, '旋律A');
+        convNotifier.enqueueConvert();
+
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        final midQueue = container.read(enhanceTaskQueueProvider);
+        expect(
+          midQueue.tasks
+              .where((t) => t.status == EnhanceTaskStatus.running)
+              .length,
+          1,
+        );
+        expect(
+          midQueue.tasks
+              .where((t) => t.status == EnhanceTaskStatus.pending)
+              .length,
+          1,
+        );
+
+        sepGate.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        convGate.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+
+        expect(maxActiveEngineOps, 1);
+        expect(container.read(enhanceTaskQueueProvider).activeCount, 0);
+      } finally {
+        if (await root.exists()) {
+          await root.delete(recursive: true);
+        }
+      }
+    },
+  );
+
+  testWidgets(
+    'StudioScreen enqueues conversion without locking the button or showing blocking progress bar',
+    (tester) async {
+      final root = Directory.systemTemp.createTempSync('aekou-studio-ui-');
+      try {
+        final timbreFile = File('${root.path}/timbre.wav')
+          ..writeAsBytesSync(_buildSilentWav());
+        final melodyFile = File('${root.path}/melody.wav')
+          ..writeAsBytesSync(_buildSilentWav());
+        final sepGate = Completer<void>();
+        final fakeApi = _StagedInferenceApi(
+          root,
+          separateGate: sepGate,
+          convertErrorMessage: '测试中断',
+        );
+        final historyDb = HistoryDB.forTesting(Directory('${root.path}/hist'));
+        final portalApi = PortalApi(
+          directory: Directory('${root.path}/works'),
+          durationReader: (_) async => 1,
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            inferenceApiProvider.overrideWithValue(fakeApi),
+            historyDbProvider.overrideWithValue(historyDb),
+            portalApiProvider.overrideWithValue(portalApi),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final notifier = container.read(convertProvider.notifier);
+        notifier.setOriginalTrack(timbreFile.path, '爱情转移');
+        notifier.setMelody(melodyFile.path, '鸳鸯戏');
+        notifier.updateSepSettings(
+          notifier.state.sepSettings.copyWith(sourceEnabled: true),
+        );
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: const Locale('zh'),
+              home: const StudioScreen(),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.text('开始转换'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 20));
+
+        // Task is running in queue, but Studio button stays active and unlocked.
+        expect(container.read(enhanceTaskQueueProvider).activeCount, 1);
+        expect(find.text('分离中...'), findsNothing);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expect(find.text('开始转换'), findsOneWidget);
+        expect(
+          container.read(appToastProvider)?.title,
+          '已加入调音队列',
+        );
+
+        // Button can be tapped again immediately to add another queued job.
+        await tester.tap(find.text('开始转换'));
+        await tester.pump();
+        expect(container.read(enhanceTaskQueueProvider).activeCount, 2);
+
+        sepGate.complete();
+        await tester.pump();
+      } finally {
+        if (root.existsSync()) {
+          root.deleteSync(recursive: true);
+        }
+      }
+    },
+  );
 }
 
 class _StagedInferenceApi extends InferenceApi {
@@ -548,11 +835,23 @@ class _StagedInferenceApi extends InferenceApi {
   final Completer<void>? convertGate;
   final Completer<void>? separateGate;
   final Map<String, Completer<void>> separateGatesByPath;
+  final Map<String, Completer<void>> convertGatesByMelody;
   final Set<String> failSeparatePaths;
+  final Set<String> failConvertMelodies;
   final bool statusAvailable;
   final void Function(String path)? onSeparateStart;
   final void Function(String path)? onSeparateEnd;
+  final VoidCallback? onConvertStart;
+  final VoidCallback? onConvertEnd;
   final String? convertErrorMessage;
+  final List<
+    ({
+      String originalPath,
+      String melodyPath,
+      int pitchShift,
+      double lengthAdjust,
+    })
+  > recordedConverts = [];
   int _seq = 0;
 
   _StagedInferenceApi(
@@ -560,10 +859,14 @@ class _StagedInferenceApi extends InferenceApi {
     this.convertGate,
     this.separateGate,
     this.separateGatesByPath = const {},
+    this.convertGatesByMelody = const {},
     this.failSeparatePaths = const {},
+    this.failConvertMelodies = const {},
     this.statusAvailable = true,
     this.onSeparateStart,
     this.onSeparateEnd,
+    this.onConvertStart,
+    this.onConvertEnd,
     this.convertErrorMessage,
   });
 
@@ -613,17 +916,33 @@ class _StagedInferenceApi extends InferenceApi {
     bool autoF0Adjust = false,
     int pitchShift = 0,
   }) async* {
-    if (convertErrorMessage != null) {
-      yield {'type': 'error', 'message': convertErrorMessage};
-      return;
+    recordedConverts.add((
+      originalPath: originalTrackPath,
+      melodyPath: melodyPath,
+      pitchShift: pitchShift,
+      lengthAdjust: lengthAdjust,
+    ));
+    onConvertStart?.call();
+    try {
+      final melodyGate = convertGatesByMelody[melodyPath];
+      if (melodyGate != null) {
+        await melodyGate.future;
+      }
+      if (convertErrorMessage != null ||
+          failConvertMelodies.contains(melodyPath)) {
+        yield {'type': 'error', 'message': convertErrorMessage ?? '转换失败'};
+        return;
+      }
+      yield {'type': 'chunk'};
+      if (convertGate != null) {
+        await convertGate!.future;
+      }
+      final out = File('${root.path}/out_${_seq++}.wav')
+        ..writeAsBytesSync(_buildSilentWav());
+      yield {'type': 'done', 'path': out.path};
+    } finally {
+      onConvertEnd?.call();
     }
-    yield {'type': 'chunk'};
-    if (convertGate != null) {
-      await convertGate!.future;
-    }
-    final out = File('${root.path}/out_${_seq++}.wav')
-      ..writeAsBytesSync(_buildSilentWav());
-    yield {'type': 'done', 'path': out.path};
   }
 }
 

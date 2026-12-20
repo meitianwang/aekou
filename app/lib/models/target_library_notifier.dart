@@ -189,62 +189,75 @@ class TargetLibraryNotifier extends StateNotifier<TargetLibraryState> {
     try {
       while (_separationQueue.isNotEmpty && mounted) {
         final job = _separationQueue.removeAt(0);
-        final initialProgress = _l10n.targetPreparing;
-        state = state.copyWith(
-          isProcessing: true,
-          processingName: job.entry.name,
-          progressMessage: initialProgress,
-          pendingCount: _separationQueue.length,
-          clearError: true,
-        );
-        taskQueue.startPendingTask(job.taskId, progressMessage: initialProgress);
+        var engineUnavailable = false;
 
-        try {
-          if (await _api.fetchStatus() == null) {
-            throw _TargetEngineUnavailable();
-          }
+        Future<void> runJob() async {
+          if (!mounted) return;
+          final initialProgress = _l10n.targetPreparing;
+          state = state.copyWith(
+            isProcessing: true,
+            processingName: job.entry.name,
+            progressMessage: initialProgress,
+            pendingCount: _separationQueue.length,
+            clearError: true,
+          );
+          taskQueue.startPendingTask(
+            job.taskId,
+            progressMessage: initialProgress,
+          );
 
-          final item = await _separateAndSave(job, taskQueue);
-          await load();
-          taskQueue.completeExternalTask(job.taskId);
-          job.completer?.complete(item);
-        } on _TargetEngineUnavailable {
-          final message = _l10n.targetEngineUnavailable;
-          taskQueue.failExternalTask(job.taskId, message);
-          job.completer?.complete(null);
-          if (_separationQueue.isNotEmpty) {
-            final remaining = List<_QueuedTargetSeparation>.from(
-              _separationQueue,
+          try {
+            if (await _api.fetchStatus() == null) {
+              throw _TargetEngineUnavailable();
+            }
+
+            final item = await _separateAndSave(job, taskQueue);
+            await load();
+            taskQueue.completeExternalTask(job.taskId);
+            job.completer?.complete(item);
+          } on _TargetEngineUnavailable {
+            engineUnavailable = true;
+            final message = _l10n.targetEngineUnavailable;
+            taskQueue.failExternalTask(job.taskId, message);
+            job.completer?.complete(null);
+            if (_separationQueue.isNotEmpty) {
+              final remaining = List<_QueuedTargetSeparation>.from(
+                _separationQueue,
+              );
+              _separationQueue.clear();
+              taskQueue.failPendingTasks(
+                remaining.map((r) => r.taskId),
+                message,
+              );
+              for (final r in remaining) {
+                r.completer?.complete(null);
+              }
+            }
+            if (mounted) {
+              state = state.copyWith(
+                errorMessage: _l10n.targetAddFailed(message),
+                pendingCount: 0,
+              );
+            }
+          } catch (e, st) {
+            debugPrint(
+              '[TargetLibrary] add failed (${job.entry.name}): $e\n$st',
             );
-            _separationQueue.clear();
-            taskQueue.failPendingTasks(
-              remaining.map((r) => r.taskId),
-              message,
-            );
-            for (final r in remaining) {
-              r.completer?.complete(null);
+            final message = e
+                .toString()
+                .replaceFirst(RegExp(r'^Exception:\s*'), '');
+            taskQueue.failExternalTask(job.taskId, message);
+            job.completer?.complete(null);
+            if (mounted) {
+              state = state.copyWith(
+                errorMessage: _l10n.targetAddFailed(message),
+              );
             }
           }
-          if (mounted) {
-            state = state.copyWith(
-              errorMessage: _l10n.targetAddFailed(message),
-              pendingCount: 0,
-            );
-          }
-          break;
-        } catch (e, st) {
-          debugPrint('[TargetLibrary] add failed (${job.entry.name}): $e\n$st');
-          final message = e
-              .toString()
-              .replaceFirst(RegExp(r'^Exception:\s*'), '');
-          taskQueue.failExternalTask(job.taskId, message);
-          job.completer?.complete(null);
-          if (mounted) {
-            state = state.copyWith(
-              errorMessage: _l10n.targetAddFailed(message),
-            );
-          }
         }
+
+        await taskQueue.runSerialized(runJob);
+        if (engineUnavailable) break;
       }
     } finally {
       _drainingQueue = false;
